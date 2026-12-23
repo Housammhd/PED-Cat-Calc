@@ -1,0 +1,212 @@
+import React from 'react';
+import { CATEGORY_META } from '../data/defaults';
+import { CalculationResult, CalculatorInput } from '../types/ped';
+import { AnnexGraph } from './AnnexGraph';
+
+interface PrintReportSheetProps {
+  input: CalculatorInput;
+  result: CalculationResult;
+}
+
+export const PrintReportSheet: React.FC<PrintReportSheetProps> = ({
+  input,
+  result,
+}) => {
+  const catMeta = CATEGORY_META[result.finalCategory];
+  const title =
+    input.projectName.trim() ||
+    `${result.application.label} — ${result.refrigerant.label}`;
+
+  return (
+    <div className="print-only bg-white text-slate-900 p-2">
+      {/* Report Header */}
+      <div className="flex items-start justify-between border-b-2 border-[#003366] pb-3 mb-4">
+        <div>
+          <div className="text-xs font-semibold text-[#003366] tracking-wide">
+            PED 2014/68/EU · EN 378-2 · EN 14276-2
+          </div>
+          <h1 className="text-xl font-bold text-[#003366] mt-0.5">
+            Heat Exchanger PED Classification Report
+          </h1>
+          <div className="text-xs text-slate-600 mt-1">
+            Project / Part Reference: <strong className="text-slate-900">{title}</strong>
+          </div>
+        </div>
+        <div className="text-right text-xs text-slate-600 font-mono">
+          <div>Generated: {new Date().toLocaleDateString()}</div>
+          <div>{new Date().toLocaleTimeString()}</div>
+        </div>
+      </div>
+
+      {/* Final Classification Highlight Strip */}
+      <div
+        className={`rounded-lg border-2 p-3.5 mb-4 print-break-inside-avoid ${catMeta.cardBorderClass} ${catMeta.cardBgClass}`}
+      >
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div className="text-xs font-medium text-slate-600">
+              Final PED 2014/68/EU Classification
+            </div>
+            <div className="flex items-baseline gap-2 mt-0.5">
+              <span className={`text-2xl font-bold ${catMeta.titleTextClass}`}>
+                {catMeta.label}
+              </span>
+              <span className="text-xs font-bold text-[#003366]">
+                · {result.equipmentType}
+              </span>
+            </div>
+          </div>
+          <div className="text-right font-mono">
+            <div className="text-xs text-slate-500">Active Reference</div>
+            <div className="text-sm font-bold text-[#003366]">
+              Annex II — Table {result.activeTableId}
+            </div>
+            <div className="text-xs text-slate-700 mt-0.5">
+              EN 14276-2: <strong>Category {result.en14276Category}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Two-column Input & Calculated Parameters Grid */}
+      <div className="grid grid-cols-2 gap-4 mb-4 print-break-inside-avoid text-xs">
+        <div className="border border-slate-200 rounded-lg p-3">
+          <h2 className="font-bold text-[#003366] border-b border-slate-200 pb-1.5 mb-2">
+            Design Inputs
+          </h2>
+          <dl className="space-y-1">
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Application:</dt>
+              <dd className="font-semibold text-right">{result.application.label}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Refrigerant / Fluid:</dt>
+              <dd className="font-semibold text-right">
+                {result.refrigerant.label} (Gr. {result.fluidGroup} · {result.fluidState})
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Secondary Fluid Air:</dt>
+              <dd className="font-semibold text-right">
+                {input.secondaryFluidAir ? 'Yes (Guideline B-04)' : 'No (Vessel)'}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Max Allowable Pressure (PS):</dt>
+              <dd className="font-mono font-semibold">{input.psBar.toFixed(1)} bar</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Header Material:</dt>
+              <dd className="font-semibold">{input.headerMaterial}</dd>
+            </div>
+            {input.headerMaterial === 'Cu' ? (
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Cu Header OD × Wall:</dt>
+                <dd className="font-mono font-semibold">
+                  {input.headerOdMm} × {input.headerWallMm} mm
+                </dd>
+              </div>
+            ) : (
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Nominal DN / Di:</dt>
+                <dd className="font-mono font-semibold">
+                  DN {result.effectiveDnMm.toFixed(1)} / {result.internalDiameterMm.toFixed(1)} mm
+                </dd>
+              </div>
+            )}
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Biggest Header Length:</dt>
+              <dd className="font-mono font-semibold">{input.headerLengthMm} mm</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Type of Joints:</dt>
+              <dd className="font-semibold">{input.jointType}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="border border-slate-200 rounded-lg p-3">
+          <h2 className="font-bold text-[#003366] border-b border-slate-200 pb-1.5 mb-2">
+            Calculated Parameters &amp; Compliance
+          </h2>
+          <dl className="space-y-1">
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Effective DN / Di:</dt>
+              <dd className="font-mono font-semibold">{result.effectiveDnMm.toFixed(1)} mm</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Header Volume (V_H):</dt>
+              <dd className="font-mono font-semibold">{result.headerVolumeL.toFixed(3)} L</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Total Exchanger Volume (V):</dt>
+              <dd className="font-mono font-semibold">{result.vesselEvalVolumeL.toFixed(2)} L</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">PS × DN:</dt>
+              <dd className="font-mono font-semibold">{result.psTimesDn.toFixed(0)} bar·mm</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">PS × V_H / PS × V_total:</dt>
+              <dd className="font-mono font-semibold">
+                {result.psTimesVh.toFixed(1)} / {result.psTimesVTotal.toFixed(1)} bar·L
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">B-04 Comparison:</dt>
+              <dd className="font-mono font-semibold">
+                CatP {CATEGORY_META[result.catP].shortLabel} vs CatV_H{' '}
+                {CATEGORY_META[result.catVHeader].shortLabel}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Conformity Modules:</dt>
+              <dd className="font-mono font-semibold">{result.conformityModules.join(', ')}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">Pressure Test (PT):</dt>
+              <dd className="font-mono font-semibold text-right">{result.pressureTestTitle}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+
+      {/* Compliance Notes */}
+      <div className="border border-slate-200 rounded-lg p-3 mb-4 text-xs space-y-1 print-break-inside-avoid">
+        <div>
+          <strong className="text-[#003366]">CE Marking &amp; Conformity:</strong>{' '}
+          {result.ceMarkingText} — {result.conformitySummary}
+        </div>
+        <div>
+          <strong className="text-[#003366]">Pressure Test Recommendation:</strong>{' '}
+          {result.pressureTestDetail}
+        </div>
+        <div>
+          <strong className="text-[#003366]">Permanent Joints ({input.jointType}):</strong>{' '}
+          {result.jointQualificationNote}
+        </div>
+        <div>
+          <strong className="text-[#003366]">EN 14276-2 Piping Category:</strong>{' '}
+          {result.en14276Rule}
+        </div>
+      </div>
+
+      {/* Active Annex II Diagram Snapshot */}
+      <div className="print-break-inside-avoid">
+        <AnnexGraph
+          tableId={result.activeTableId}
+          psBar={input.psBar}
+          xValue={
+            result.equipmentType === 'PIPING'
+              ? result.effectiveDnMm
+              : result.vesselEvalVolumeL
+          }
+          xLabelShort={result.equipmentType === 'PIPING' ? 'DN' : 'V_total'}
+          activeBadgeText={`Active: ${result.equipmentType === 'PIPING' ? 'Piping' : 'Vessel'}`}
+          compact
+          isPrint
+        />
+      </div>
+    </div>
+  );
+};

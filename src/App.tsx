@@ -1,0 +1,494 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  ClipboardCopy,
+  Gauge,
+  HelpCircle,
+  Printer,
+  X,
+} from 'lucide-react';
+import { AdminSettingsView } from './components/AdminSettingsView';
+import { CalculatorWorkspace } from './components/CalculatorWorkspace';
+import { HelpCenterModal } from './components/HelpCenterModal';
+import { PrintReportSheet } from './components/PrintReportSheet';
+import { ReferenceTablesView } from './components/ReferenceTablesView';
+import { SavedHistoryView } from './components/SavedHistoryView';
+import {
+  CATEGORY_META,
+  DEFAULT_CONFIG,
+  STORAGE_KEYS,
+  createDefaultInput,
+} from './data/defaults';
+import { HelpLang, TrainingExample } from './data/helpContent';
+import {
+  ActiveTab,
+  AppConfig,
+  CalculatorInput,
+  SavedCalculation,
+} from './types/ped';
+import {
+  buildPlainTextReport,
+  calculatePedClassification,
+  describeInputChange,
+} from './utils/pedCalculator';
+
+interface ToastState {
+  message: string;
+  copyText?: string;
+}
+
+function loadStoredConfig(): AppConfig {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.CONFIG);
+    if (!raw) return DEFAULT_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<AppConfig>;
+    return {
+      applications:
+        Array.isArray(parsed.applications) && parsed.applications.length > 0
+          ? parsed.applications
+          : DEFAULT_CONFIG.applications,
+      refrigerants:
+        Array.isArray(parsed.refrigerants) && parsed.refrigerants.length > 0
+          ? parsed.refrigerants
+          : DEFAULT_CONFIG.refrigerants,
+      defaults: {
+        ...DEFAULT_CONFIG.defaults,
+        ...(parsed.defaults ?? {}),
+      },
+      adminPin:
+        typeof parsed.adminPin === 'string' && parsed.adminPin.length >= 4
+          ? parsed.adminPin
+          : DEFAULT_CONFIG.adminPin,
+    };
+  } catch {
+    return DEFAULT_CONFIG;
+  }
+}
+
+function loadStoredHistory(): SavedCalculation[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.HISTORY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<ActiveTab>('calculator');
+  const [config, setConfig] = useState<AppConfig>(() => loadStoredConfig());
+  const [input, setInput] = useState<CalculatorInput>(() =>
+    createDefaultInput(loadStoredConfig())
+  );
+  const [history, setHistory] = useState<SavedCalculation[]>(() =>
+    loadStoredHistory()
+  );
+
+  const [changeNote, setChangeNote] = useState<string>(
+    'Default configuration loaded: Condenser with R410A (Group 2, GAS), Secondary Fluid Air = Yes, PS = 45 bar, Copper header 22.23 × 1.5 mm (DN 19.2 mm). Edit any parameter to see live PED 2014/68/EU classification updates.'
+  );
+  const [highlightResult, setHighlightResult] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpLang, setHelpLang] = useState<HelpLang>(() => {
+    try {
+      const saved = localStorage.getItem('ped_calc_help_lang_v1');
+      if (saved === 'en' || saved === 'it' || saved === 'pl' || saved === 'cs') {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'en';
+  });
+
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ped_calc_help_lang_v1', helpLang);
+    } catch {
+      // ignore
+    }
+  }, [helpLang]);
+
+  // Persist config & history in localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(config));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [config]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [history]);
+
+  const result = useMemo(
+    () => calculatePedClassification(input, config),
+    [input, config]
+  );
+
+  const showToast = (message: string, copyText?: string) => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ message, copyText });
+    toastTimerRef.current = window.setTimeout(
+      () => setToast(null),
+      copyText ? 9000 : 4200
+    );
+  };
+
+  const handleUpdateInput = (patch: Partial<CalculatorInput>) => {
+    setInput((prev) => {
+      const next: CalculatorInput = { ...prev, ...patch };
+      const prevRes = calculatePedClassification(prev, config);
+      const nextRes = calculatePedClassification(next, config);
+      setChangeNote(describeInputChange(prev, next, prevRes, nextRes));
+      return next;
+    });
+  };
+
+  const handleReset = () => {
+    const fresh = createDefaultInput(config);
+    const prevRes = result;
+    const nextRes = calculatePedClassification(fresh, config);
+    setInput(fresh);
+    setChangeNote(
+      `Reset all design parameters to configured defaults → ${CATEGORY_META[nextRes.finalCategory].label} (${nextRes.equipmentType}, Annex II Table ${nextRes.activeTableId}).`
+    );
+    if (prevRes.finalCategory !== nextRes.finalCategory) {
+      triggerHighlight();
+    }
+  };
+
+  const triggerHighlight = () => {
+    setHighlightResult(false);
+    window.requestAnimationFrame(() => {
+      setHighlightResult(true);
+      window.setTimeout(() => setHighlightResult(false), 800);
+    });
+  };
+
+  const handleSaveToHistory = () => {
+    const projectName =
+      input.projectName.trim() ||
+      `${result.application.label} — ${result.refrigerant.label} (${input.psBar} bar)`;
+
+    const entry: SavedCalculation = {
+      id: `calc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      savedAt: new Date().toISOString(),
+      projectName,
+      input: { ...input, projectName },
+      result,
+    };
+    setHistory((prev) => [entry, ...prev]);
+    triggerHighlight();
+    showToast(
+      `Saved "${projectName}" (${CATEGORY_META[result.finalCategory].label}) to Saved History.`
+    );
+  };
+
+  const handleSubmitWithoutSave = () => {
+    triggerHighlight();
+    if (result.validationWarnings.length > 0) {
+      showToast(`Validation check: ${result.validationWarnings[0]}`);
+    } else {
+      showToast(
+        `Verified: ${CATEGORY_META[result.finalCategory].label} (${result.equipmentType}, Annex II Table ${result.activeTableId}) — not saved to history.`
+      );
+    }
+  };
+
+  const handlePrintPdf = () => {
+    window.print();
+  };
+
+  const handleSendEmail = (recipientEmail: string) => {
+    const projectLabel =
+      input.projectName.trim() ||
+      `${result.application.label} (${result.refrigerant.label})`;
+    const subject = `PED 2014/68/EU Classification Report: ${projectLabel} — ${CATEGORY_META[result.finalCategory].label}`;
+    const body = buildPlainTextReport(input, result);
+
+    // Open user's default mail client via hidden anchor (avoiding window.open)
+    const mailtoUrl = `mailto:${encodeURIComponent(
+      recipientEmail
+    )}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    const link = document.createElement('a');
+    link.href = mailtoUrl;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    showToast(
+      `Email draft prepared for ${recipientEmail}. Need webmail? Copy the formatted report below.`,
+      `Subject: ${subject}\n\n${body}`
+    );
+  };
+
+  const handleCopyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Email report copied to clipboard.');
+    } catch {
+      showToast('Clipboard access unavailable in this browser context.');
+    }
+  };
+
+  const handleLoadFromHistory = (item: SavedCalculation) => {
+    setInput(item.input);
+    setActiveTab('calculator');
+    setChangeNote(
+      `Loaded saved record "${item.projectName}" (${new Date(
+        item.savedAt
+      ).toLocaleDateString()}) → ${CATEGORY_META[item.result.finalCategory].label} (${item.result.equipmentType}, Table ${item.result.activeTableId}).`
+    );
+    triggerHighlight();
+  };
+
+  const handleApplyAnnexJFromRef = (dn: number, approxId: number) => {
+    const targetMaterial = input.headerMaterial === 'Cu' ? 'Steel' : input.headerMaterial;
+    handleUpdateInput({
+      headerMaterial: targetMaterial,
+      nominalDnMm: dn,
+      customIdMm: approxId,
+    });
+    setActiveTab('calculator');
+    showToast(`Applied DN ${dn} (${targetMaterial}) from EN 14276-1 Annex J.`);
+  };
+
+  const handleLoadHelpExample = (example: TrainingExample) => {
+    handleUpdateInput(example.patch);
+    setActiveTab('calculator');
+    setHelpOpen(false);
+    triggerHighlight();
+    showToast(`Loaded training example: ${example.title}`);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#f4f6f9] text-slate-900">
+      {/* TOP NAVIGATION BAR (3-zone contract: Brand — 4 Single-Line Tabs — 1 Primary Action) */}
+      <header className="no-print sticky top-0 z-40 bg-[#003366] text-white border-b border-[#002244] shadow-xs">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-6">
+          {/* Zone 1: Brand Title (single line) */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('calculator')}
+            className="inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Gauge className="w-5 h-5 text-blue-200 shrink-0" />
+            <span>PED Category Calculator</span>
+          </button>
+
+          {/* Zone 2: 4 Clean Single-Line Navigation Tabs */}
+          <nav
+            className="hidden md:flex items-center gap-6 h-full"
+            aria-label="Primary navigation"
+          >
+            {(
+              [
+                { id: 'calculator', label: 'Calculator & Live Training' },
+                {
+                  id: 'history',
+                  label:
+                    history.length > 0
+                      ? `Saved History (${history.length})`
+                      : 'Saved History',
+                },
+                { id: 'reference', label: 'Reference Tables' },
+                { id: 'admin', label: 'Admin Settings' },
+              ] as { id: ActiveTab; label: string }[]
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative h-full inline-flex items-center text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'text-white font-semibold'
+                      : 'text-blue-200 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                  {active && (
+                    <span className="absolute bottom-0 left-0 right-0 h-[3px] bg-white rounded-t" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Help & Export PDF Actions */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setHelpOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Open interactive multilingual Help & Training Center (EN / IT / PL / CS)"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              Help
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintPdf}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#003366] bg-white hover:bg-blue-50 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Export PDF
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Secondary Tab Bar (only on small screens) */}
+        <div className="md:hidden border-t border-white/15 bg-[#002a54] overflow-x-auto">
+          <div className="flex items-center px-3 gap-1">
+            {(
+              [
+                { id: 'calculator', label: 'Calculator' },
+                {
+                  id: 'history',
+                  label: `History${history.length > 0 ? ` (${history.length})` : ''}`,
+                },
+                { id: 'reference', label: 'References' },
+                { id: 'admin', label: 'Admin' },
+              ] as { id: ActiveTab; label: string }[]
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3 py-2.5 text-xs font-semibold whitespace-nowrap shrink-0 border-b-2 transition-colors ${
+                  activeTab === tab.id
+                    ? 'border-white text-white'
+                    : 'border-transparent text-blue-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      {/* MAIN CONTENT VIEWPORT */}
+      <main className="no-print flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5">
+        {activeTab === 'calculator' && (
+          <CalculatorWorkspace
+            input={input}
+            result={result}
+            config={config}
+            changeNote={changeNote}
+            highlightResult={highlightResult}
+            onUpdateInput={handleUpdateInput}
+            onReset={handleReset}
+            onSaveToHistory={handleSaveToHistory}
+            onSubmitWithoutSave={handleSubmitWithoutSave}
+            onPrintPdf={handlePrintPdf}
+            onSendEmail={handleSendEmail}
+          />
+        )}
+
+        {activeTab === 'history' && (
+          <SavedHistoryView
+            history={history}
+            onLoadCalculation={handleLoadFromHistory}
+            onDeleteCalculation={(id) => {
+              setHistory((prev) => prev.filter((item) => item.id !== id));
+              showToast('Calculation deleted from history.');
+            }}
+            onClearHistory={() => {
+              setHistory([]);
+              showToast('All saved history cleared.');
+            }}
+            onGoToCalculator={() => setActiveTab('calculator')}
+          />
+        )}
+
+        {activeTab === 'reference' && (
+          <ReferenceTablesView
+            currentInput={input}
+            currentResult={result}
+            onApplyAnnexJDn={handleApplyAnnexJFromRef}
+          />
+        )}
+
+        {activeTab === 'admin' && (
+          <AdminSettingsView
+            config={config}
+            onUpdateConfig={setConfig}
+            onShowToast={(msg) => showToast(msg)}
+          />
+        )}
+      </main>
+
+      {/* QUIET FOOTER */}
+      <footer className="no-print border-t border-slate-200 bg-white mt-auto">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span>
+            PED 2014/68/EU · EN 378-2 · EN 14276-1/2 Heat Exchanger Classification Tool
+          </span>
+          <span>
+            For engineering verification &amp; training — verify final statutory compliance with Notified Body where applicable.
+          </span>
+        </div>
+      </footer>
+
+      {/* DEDICATED PRINT / PDF REPORT SHEET */}
+      <PrintReportSheet input={input} result={result} />
+
+      {/* INTERACTIVE 4-LANGUAGE HELP & TRAINING CENTER MODAL */}
+      <HelpCenterModal
+        isOpen={helpOpen}
+        language={helpLang}
+        onChangeLanguage={setHelpLang}
+        onClose={() => setHelpOpen(false)}
+        onLoadExample={handleLoadHelpExample}
+      />
+
+      {/* TOAST NOTIFICATION (with optional Copy Email Text button) */}
+      {toast && (
+        <div
+          className="no-print fixed bottom-5 right-5 z-50 max-w-md bg-[#002b54] text-white border border-blue-900 rounded-xl shadow-xl px-4 py-3 flex items-start gap-3"
+          role="status"
+          aria-live="polite"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="text-xs leading-relaxed">{toast.message}</p>
+            {toast.copyText && (
+              <button
+                type="button"
+                onClick={() => handleCopyText(toast.copyText!)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white text-[#003366] text-xs font-semibold hover:bg-blue-50 transition-colors cursor-pointer"
+              >
+                <ClipboardCopy className="w-3.5 h-3.5" />
+                Copy Email Text
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="text-blue-200 hover:text-white p-0.5 cursor-pointer"
+            aria-label="Dismiss notification"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

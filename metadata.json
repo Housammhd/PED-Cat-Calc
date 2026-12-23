@@ -1,0 +1,6 @@
+{
+  "name": "PED Category Calculator",
+  "description": "Engineering calculator and interactive training platform for PED 2014/68/EU, EN 378-2, and EN 14276-2 heat exchanger classification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

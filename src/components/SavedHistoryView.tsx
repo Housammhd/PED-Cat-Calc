@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
+  BookOpen,
   Download,
   FileJson,
   FileSpreadsheet,
@@ -9,7 +10,8 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { CATEGORY_META } from '../data/defaults';
-import { PedCategory, SavedCalculation } from '../types/ped';
+import { AnnexTableId, EquipmentType, PedCategory, SavedCalculation } from '../types/ped';
+import { PedClauseFloatingWindow } from './PedClauseFloatingWindow';
 
 interface SavedHistoryViewProps {
   history: SavedCalculation[];
@@ -29,6 +31,11 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<PedCategory | 'ALL'>('ALL');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [clauseTarget, setClauseTarget] = useState<{
+    category: PedCategory;
+    equipmentType: EquipmentType;
+    activeTableId: AnnexTableId;
+  } | null>(null);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -316,11 +323,21 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
                         </div>
                       </td>
                       <td className="py-2.5 px-3">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-semibold whitespace-nowrap ${meta.pillClass}`}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setClauseTarget({
+                              category: item.result.finalCategory,
+                              equipmentType: item.result.equipmentType,
+                              activeTableId: item.result.activeTableId,
+                            })
+                          }
+                          title="Read official PED 2014/68/EU directive text (EN / CS / IT / PL)"
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold whitespace-nowrap hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003366] cursor-pointer ${meta.pillClass}`}
                         >
-                          {meta.label}
-                        </span>
+                          <span>{meta.label}</span>
+                          <BookOpen className="w-3 h-3 opacity-75 shrink-0" />
+                        </button>
                         <div className="text-[11px] text-slate-500 mt-0.5 font-mono">
                           {item.result.equipmentType} · T.{item.result.activeTableId}
                         </div>
@@ -367,6 +384,15 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
             <Download className="w-3.5 h-3.5" /> CSV &amp; JSON export reflect active filters.
           </span>
         </div>
+      )}
+      {clauseTarget && (
+        <PedClauseFloatingWindow
+          open={true}
+          category={clauseTarget.category}
+          equipmentType={clauseTarget.equipmentType}
+          activeTableId={clauseTarget.activeTableId}
+          onClose={() => setClauseTarget(null)}
+        />
       )}
     </div>
   );

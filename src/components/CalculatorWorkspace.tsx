@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   BookmarkCheck,
   Check,
   CheckCircle2,
@@ -24,6 +25,7 @@ import {
 } from '../types/ped';
 import { AnnexGraph } from './AnnexGraph';
 import { AnnexJModal } from './AnnexJModal';
+import { PedClauseFloatingWindow } from './PedClauseFloatingWindow';
 
 interface CalculatorWorkspaceProps {
   input: CalculatorInput;
@@ -102,6 +104,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
 }) => {
   const [graphMode, setGraphMode] = useState<GraphViewMode>('active');
   const [annexJOpen, setAnnexJOpen] = useState(false);
+  const [clauseModalOpen, setClauseModalOpen] = useState(false);
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
   const [expandedSteps, setExpandedSteps] = useState<Record<number, boolean>>({
     1: true,
@@ -715,14 +718,27 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                 <div className="text-xs font-medium text-slate-600">
                   Final PED 2014/68/EU Classification
                 </div>
-                <div className="flex items-baseline gap-2.5 mt-1 flex-wrap">
-                  <span className={`text-2xl font-bold tracking-tight ${catMeta.titleTextClass}`}>
-                    {catMeta.label}
-                  </span>
+                <div className="flex items-center gap-2.5 mt-1 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setClauseModalOpen(true)}
+                    title="Click to read official PED 2014/68/EU directive text (EN / CS / IT / PL)"
+                    className={`group inline-flex items-center gap-2 text-2xl font-bold tracking-tight underline decoration-dotted underline-offset-4 hover:decoration-solid rounded-md px-1.5 -mx-1.5 py-0.5 hover:bg-white/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003366] cursor-pointer ${catMeta.titleTextClass}`}
+                  >
+                    <span>{catMeta.label}</span>
+                    <BookOpen className="w-4 h-4 opacity-75 group-hover:opacity-100 transition-opacity shrink-0" />
+                  </button>
                   <span className="text-xs font-bold tracking-wider text-[#003366]">
                     · {result.equipmentType}
                   </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setClauseModalOpen(true)}
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#003366] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003366] rounded cursor-pointer"
+                >
+                  Read PED directive text (EN · CS · IT · PL)
+                </button>
               </div>
               <div className="text-right">
                 <div className="text-[11px] text-slate-500">Active Reference</div>
@@ -1102,6 +1118,15 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
           setAnnexJOpen(false);
         }}
         onClose={() => setAnnexJOpen(false)}
+      />
+
+      {/* Official PED 2014/68/EU Directive Text Floating Window (EN / CS / IT / PL) */}
+      <PedClauseFloatingWindow
+        open={clauseModalOpen}
+        category={result.finalCategory}
+        equipmentType={result.equipmentType}
+        activeTableId={result.activeTableId}
+        onClose={() => setClauseModalOpen(false)}
       />
     </div>
   );

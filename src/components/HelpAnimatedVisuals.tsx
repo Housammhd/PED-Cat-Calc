@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { Eye, EyeOff, Film, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import { HelpAnimationText } from '../data/helpContent';
+import { CustomGifGuide } from '../types/helpAdmin';
 
 interface AnimatedCardProps {
   anim: HelpAnimationText;
@@ -8,6 +9,10 @@ interface AnimatedCardProps {
   pauseLabel: string;
   stepLabel: string;
   animatedLoopTag: string;
+  adminMode?: boolean;
+  isHidden?: boolean;
+  onEdit?: () => void;
+  onToggleHidden?: () => void;
 }
 
 export const HelpAnimatedCard: React.FC<AnimatedCardProps> = ({
@@ -16,6 +21,10 @@ export const HelpAnimatedCard: React.FC<AnimatedCardProps> = ({
   pauseLabel,
   stepLabel,
   animatedLoopTag,
+  adminMode = false,
+  isHidden = false,
+  onEdit,
+  onToggleHidden,
 }) => {
   const [playing, setPlaying] = useState(true);
   const [frame, setFrame] = useState(0);
@@ -31,7 +40,11 @@ export const HelpAnimatedCard: React.FC<AnimatedCardProps> = ({
   }, [playing, totalFrames]);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+    <div
+      className={`bg-white border rounded-xl overflow-hidden flex flex-col ${
+        isHidden ? 'border-amber-300 opacity-65' : 'border-slate-200'
+      }`}
+    >
       {/* Header */}
       <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -39,20 +52,48 @@ export const HelpAnimatedCard: React.FC<AnimatedCardProps> = ({
             <span className="font-semibold text-[#003366]">{anim.badge}</span>
             <span aria-hidden="true">·</span>
             <span>{animatedLoopTag}</span>
+            {isHidden && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-bold text-amber-700">Hidden from users</span>
+              </>
+            )}
           </div>
           <h3 className="text-sm font-bold text-slate-900 mt-0.5">{anim.title}</h3>
           <p className="text-xs text-slate-500 mt-0.5">{anim.subtitle}</p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setPlaying((p) => !p)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-[#003366] hover:bg-[#f2f6fb] shrink-0 cursor-pointer"
-          aria-label={playing ? pauseLabel : playLabel}
-        >
-          {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-          <span>{playing ? pauseLabel : playLabel}</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {adminMode && onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md border border-[#003366]/30 bg-[#e6eef7] text-xs font-semibold text-[#003366] hover:bg-[#003366] hover:text-white cursor-pointer"
+            >
+              <Pencil className="w-3 h-3" />
+              Edit
+            </button>
+          )}
+          {adminMode && onToggleHidden && (
+            <button
+              type="button"
+              onClick={onToggleHidden}
+              className="p-1.5 rounded-md border border-slate-300 bg-white text-slate-600 hover:text-[#003366] cursor-pointer"
+              title={isHidden ? 'Show to trainees' : 'Hide from trainees'}
+            >
+              {isHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setPlaying((p) => !p)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-[#003366] hover:bg-[#f2f6fb] shrink-0 cursor-pointer"
+            aria-label={playing ? pauseLabel : playLabel}
+          >
+            {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{playing ? pauseLabel : playLabel}</span>
+          </button>
+        </div>
       </div>
 
       {/* Animated SVG Canvas */}
@@ -457,3 +498,129 @@ const PressureTestLoopSvg: React.FC<{ frame: number; labels: Record<string, stri
     </svg>
   );
 };
+
+/* 5. Admin Custom Uploaded / URL GIF Guide Card */
+interface HelpCustomGifCardProps {
+  gif: CustomGifGuide;
+  adminMode?: boolean;
+  onEdit?: () => void;
+  onToggleHidden?: () => void;
+  onDelete?: () => void;
+}
+
+export const HelpCustomGifCard: React.FC<HelpCustomGifCardProps> = ({
+  gif,
+  adminMode = false,
+  onEdit,
+  onToggleHidden,
+  onDelete,
+}) => {
+  const [imgErr, setImgErr] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  return (
+    <div
+      className={`bg-white border rounded-xl overflow-hidden flex flex-col ${
+        gif.hidden ? 'border-amber-300 opacity-65' : 'border-slate-200'
+      }`}
+    >
+      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[11px] text-slate-500">
+            <span className="font-semibold text-[#003366]">{gif.badge}</span>
+            <span aria-hidden="true">·</span>
+            <span>Custom GIF</span>
+            {gif.hidden && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-bold text-amber-700">Hidden</span>
+              </>
+            )}
+          </div>
+          <h3 className="text-sm font-bold text-slate-900 mt-0.5">{gif.title}</h3>
+          {gif.subtitle && <p className="text-xs text-slate-500 mt-0.5">{gif.subtitle}</p>}
+        </div>
+
+        {adminMode && (
+          <div className="flex items-center gap-1 shrink-0">
+            {onEdit && (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#003366]/30 bg-[#e6eef7] text-xs font-semibold text-[#003366] hover:bg-[#003366] hover:text-white cursor-pointer"
+              >
+                <Pencil className="w-3 h-3" />
+                Edit
+              </button>
+            )}
+            {onToggleHidden && (
+              <button
+                type="button"
+                onClick={onToggleHidden}
+                className="p-1.5 rounded border border-slate-300 bg-white text-slate-600 hover:text-[#003366] cursor-pointer"
+                title={gif.hidden ? 'Show GIF' : 'Hide GIF'}
+              >
+                {gif.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              </button>
+            )}
+            {onDelete && !confirmDelete && (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="p-1.5 rounded border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
+                title="Delete GIF guide"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onDelete && confirmDelete && (
+              <div className="inline-flex items-center gap-1 bg-red-50 border border-red-300 rounded px-1.5 py-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDelete();
+                    setConfirmDelete(false);
+                  }}
+                  className="px-1.5 py-0.5 rounded bg-red-600 text-white font-semibold cursor-pointer"
+                >
+                  Delete
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="px-1 py-0.5 text-slate-600 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="p-3 bg-[#f8fafc] flex-1 flex items-center justify-center min-h-[200px]">
+        {!imgErr ? (
+          <img
+            src={gif.mediaUrl}
+            alt={gif.title}
+            referrerPolicy="no-referrer"
+            onError={() => setImgErr(true)}
+            className="max-h-60 w-full object-contain rounded-lg border border-slate-200 bg-white"
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center text-slate-400 p-6 text-center">
+            <Film className="w-8 h-8 mb-2" />
+            <span className="text-xs font-medium text-slate-600">Unable to load GIF media</span>
+          </div>
+        )}
+      </div>
+
+      {gif.description && (
+        <div className="px-4 py-3 border-t border-slate-200 bg-white">
+          <p className="text-xs text-slate-600 leading-relaxed">{gif.description}</p>
+        </div>
+      )}
+    </div>
+  );
+};
+

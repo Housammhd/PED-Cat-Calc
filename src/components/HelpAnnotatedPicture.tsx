@@ -1,18 +1,39 @@
 import React, { useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Image as ImageIcon,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
 import { HelpPictureGuide } from '../data/helpContent';
-import { Image as ImageIcon } from 'lucide-react';
 
 interface HelpAnnotatedPictureProps {
   guide: HelpPictureGuide;
   clickHint: string;
+  adminMode?: boolean;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 }
 
 export const HelpAnnotatedPicture: React.FC<HelpAnnotatedPictureProps> = ({
   guide,
   clickHint,
+  adminMode = false,
+  canMoveUp = false,
+  canMoveDown = false,
+  onEdit,
+  onDelete,
+  onMoveUp,
+  onMoveDown,
 }) => {
   const [activePinId, setActivePinId] = useState<string>(guide.callouts[0]?.id ?? '');
   const [imgError, setImgError] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const selectedCallout =
     guide.callouts.find((c) => c.id === activePinId) ?? guide.callouts[0];
@@ -20,9 +41,79 @@ export const HelpAnnotatedPicture: React.FC<HelpAnnotatedPictureProps> = ({
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
       {/* Header */}
-      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70">
-        <h3 className="text-sm font-bold text-[#003366]">{guide.title}</h3>
-        <p className="text-xs text-slate-500 mt-0.5">{guide.subtitle}</p>
+      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-sm font-bold text-[#003366]">{guide.title}</h3>
+          <p className="text-xs text-slate-500 mt-0.5">{guide.subtitle}</p>
+        </div>
+
+        {adminMode && (
+          <div className="flex items-center gap-1 shrink-0">
+            {onMoveUp && (
+              <button
+                type="button"
+                disabled={!canMoveUp}
+                onClick={onMoveUp}
+                className="p-1.5 rounded border border-slate-200 bg-white text-slate-600 hover:text-[#003366] disabled:opacity-30 cursor-pointer"
+                title="Move up"
+              >
+                <ArrowUp className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onMoveDown && (
+              <button
+                type="button"
+                disabled={!canMoveDown}
+                onClick={onMoveDown}
+                className="p-1.5 rounded border border-slate-200 bg-white text-slate-600 hover:text-[#003366] disabled:opacity-30 cursor-pointer"
+                title="Move down"
+              >
+                <ArrowDown className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onEdit && (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#003366]/30 bg-[#e6eef7] text-[#003366] text-xs font-semibold hover:bg-[#003366] hover:text-white transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3 h-3" />
+                Edit
+              </button>
+            )}
+            {onDelete && !confirmDelete && (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="p-1.5 rounded border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
+                title="Delete picture guide"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onDelete && confirmDelete && (
+              <div className="inline-flex items-center gap-1 bg-red-50 border border-red-300 rounded px-1.5 py-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDelete();
+                    setConfirmDelete(false);
+                  }}
+                  className="px-1.5 py-0.5 rounded bg-red-600 text-white font-semibold cursor-pointer"
+                >
+                  Delete
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="px-1 py-0.5 text-slate-600 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Annotated Technical Image Stage */}
@@ -42,7 +133,7 @@ export const HelpAnnotatedPicture: React.FC<HelpAnnotatedPictureProps> = ({
           </div>
         )}
 
-        {/* Localized Top & Bottom Banner Masks (for split-comparison artwork so 100% of visible text matches active language) */}
+        {/* Localized Top & Bottom Banner Masks */}
         {guide.maskTopBottom && (
           <>
             <div className="absolute top-0 inset-x-0 h-[15%] bg-[#003366] grid grid-cols-2 items-center px-3 text-white text-[11px] sm:text-xs font-bold border-b border-white/20">

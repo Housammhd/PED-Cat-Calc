@@ -453,9 +453,12 @@ export default function App() {
       <HelpCenterModal
         isOpen={helpOpen}
         language={helpLang}
+        config={config}
+        currentCalculatorInput={input}
         onChangeLanguage={setHelpLang}
         onClose={() => setHelpOpen(false)}
         onLoadExample={handleLoadHelpExample}
+        onShowToast={(msg) => showToast(msg)}
       />
 
       {/* TOAST NOTIFICATION (with optional Copy Email Text button) */}

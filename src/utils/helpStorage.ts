@@ -1,5 +1,10 @@
 import { CATEGORY_META, createDefaultInput } from '../data/defaults';
-import { HELP_CONTENT, HELP_LANGUAGES, HelpLang } from '../data/helpContent';
+import {
+  HELP_CONTENT,
+  HELP_LANGUAGES,
+  HelpLang,
+  LEGACY_HELP_IMAGE_MAP,
+} from '../data/helpContent';
 import { AppConfig, CalculatorInput } from '../types/ped';
 import {
   EditableHelpStore,
@@ -14,6 +19,10 @@ export const HELP_ADMIN_STORAGE_KEYS = {
   PASSCODE: 'ped_calc_help_admin_passcode_v1',
   SESSION: 'ped_calc_help_admin_session_v1',
 };
+
+function normalizeHelpImageSrc(src: string): string {
+  return LEGACY_HELP_IMAGE_MAP[src] ?? src;
+}
 
 export function createDefaultHelpStore(): EditableHelpStore {
   return {
@@ -43,7 +52,10 @@ export function loadStoredHelpStore(): EditableHelpStore {
             ? parsed[lang]!.glossary
             : defaults[lang].glossary,
           pictures: Array.isArray(parsed[lang]?.pictures)
-            ? parsed[lang]!.pictures
+            ? parsed[lang]!.pictures.map((pic) => ({
+                ...pic,
+                imageSrc: normalizeHelpImageSrc(pic.imageSrc),
+              }))
             : defaults[lang].pictures,
           animations: Array.isArray(parsed[lang]?.animations)
             ? parsed[lang]!.animations

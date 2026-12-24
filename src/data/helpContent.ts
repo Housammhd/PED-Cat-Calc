@@ -1,4 +1,8 @@
 import { CalculatorInput } from '../types/ped';
+import headerGeometryImg from '../assets/images/ped_header_geometry_1798020545019.jpg';
+import jointsImg from '../assets/images/ped_brazed_welded_joints_1798020545849.jpg';
+import airflowB04Img from '../assets/images/ped_coil_airflow_b04_1798020547097.jpg';
+import pressureTestImg from '../assets/images/ped_pressure_test_setup_1798020545498.jpg';
 
 export type HelpLang = 'en' | 'it' | 'pl' | 'cs';
 
@@ -101,10 +105,17 @@ export interface HelpBundle {
 }
 
 export const HELP_IMAGES = {
-  headerGeometry: '/src/assets/images/ped_header_geometry_1798020545019.jpg',
-  joints: '/src/assets/images/ped_brazed_welded_joints_1798020545849.jpg',
-  airflowB04: '/src/assets/images/ped_coil_airflow_b04_1798020547097.jpg',
-  pressureTest: '/src/assets/images/ped_pressure_test_setup_1798020545498.jpg',
+  headerGeometry: headerGeometryImg,
+  joints: jointsImg,
+  airflowB04: airflowB04Img,
+  pressureTest: pressureTestImg,
+};
+
+export const LEGACY_HELP_IMAGE_MAP: Record<string, string> = {
+  '/src/assets/images/ped_header_geometry_1798020545019.jpg': headerGeometryImg,
+  '/src/assets/images/ped_brazed_welded_joints_1798020545849.jpg': jointsImg,
+  '/src/assets/images/ped_coil_airflow_b04_1798020547097.jpg': airflowB04Img,
+  '/src/assets/images/ped_pressure_test_setup_1798020545498.jpg': pressureTestImg,
 };
 
 const EN_BUNDLE: HelpBundle = {

@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Image as ImageIcon,
+  Loader2,
   Pencil,
   Trash2,
 } from 'lucide-react';
 import { HelpPictureGuide } from '../data/helpContent';
+import { useResolvedMediaUrl } from '../utils/mediaStorage';
 
 interface HelpAnnotatedPictureProps {
   guide: HelpPictureGuide;
@@ -34,6 +36,11 @@ export const HelpAnnotatedPicture: React.FC<HelpAnnotatedPictureProps> = ({
   const [activePinId, setActivePinId] = useState<string>(guide.callouts[0]?.id ?? '');
   const [imgError, setImgError] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const { resolvedUrl, loading: mediaLoading } = useResolvedMediaUrl(guide.imageSrc);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [resolvedUrl]);
 
   const selectedCallout =
     guide.callouts.find((c) => c.id === activePinId) ?? guide.callouts[0];
@@ -118,9 +125,14 @@ export const HelpAnnotatedPicture: React.FC<HelpAnnotatedPictureProps> = ({
 
       {/* Annotated Technical Image Stage */}
       <div className="relative w-full aspect-video bg-slate-100 overflow-hidden select-none">
-        {!imgError ? (
+        {mediaLoading ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-100 text-slate-500 p-4 text-center">
+            <Loader2 className="w-6 h-6 animate-spin text-[#003366] mb-2" />
+            <span className="text-xs font-medium text-slate-600">Loading cloud media…</span>
+          </div>
+        ) : !imgError && resolvedUrl ? (
           <img
-            src={guide.imageSrc}
+            src={resolvedUrl}
             alt={guide.title}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}

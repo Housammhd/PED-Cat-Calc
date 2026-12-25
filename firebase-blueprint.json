@@ -1,0 +1,119 @@
+{
+  "entities": {
+    "AppConfigDoc": {
+      "title": "Application Configuration",
+      "description": "Shared PED Calculator Admin Settings (applications, refrigerants, default calculation parameters).",
+      "type": "object",
+      "properties": {
+        "applications": {
+          "type": "array",
+          "description": "List of configurable refrigeration/pressure applications."
+        },
+        "refrigerants": {
+          "type": "array",
+          "description": "List of refrigerants and PED fluid group classifications."
+        },
+        "defaults": {
+          "type": "object",
+          "description": "Default calculator input values applied on startup or via Apply Defaults."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp of last admin cloud save."
+        },
+        "updatedBy": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified admin email that saved this configuration."
+        }
+      },
+      "required": ["applications", "refrigerants", "defaults", "updatedAt", "updatedBy"]
+    },
+    "HelpBundleDoc": {
+      "title": "Localized Help Center Bundle",
+      "description": "Editable Help Center content for one language (en, it, pl, cs), including pictures, custom GIF/video guides, attachments, walkthrough steps, glossary, FAQs, and quizzes.",
+      "type": "object",
+      "properties": {
+        "lang": {
+          "type": "string",
+          "enum": ["en", "it", "pl", "cs"]
+        },
+        "bundle": {
+          "type": "object",
+          "description": "Complete EditableHelpBundle structure for the language."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": ["lang", "bundle", "updatedAt", "updatedBy"]
+    },
+    "HelpMediaMeta": {
+      "title": "Chunked Media Asset Metadata",
+      "description": "Fallback metadata for large files uploaded into chunked Firestore storage when Firebase Storage is unavailable.",
+      "type": "object",
+      "properties": {
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "sizeBytes": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "uploadedAt": { "type": "string", "format": "date-time" },
+        "uploadedBy": { "type": "string", "format": "email" }
+      },
+      "required": ["fileName", "mimeType", "sizeBytes", "chunkCount", "uploadedAt", "uploadedBy"]
+    },
+    "HelpMediaChunk": {
+      "title": "Chunked Media Data Slice",
+      "description": "Base64 slice (<= 550 KB) of an uploaded file stored in a subcollection.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "data": { "type": "string" }
+      },
+      "required": ["index", "data"]
+    },
+    "HelpAuditLog": {
+      "title": "Admin Audit Log Entry",
+      "description": "Records Help Center and Admin Settings updates made by the authorized administrator.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "lang": { "type": "string" },
+        "section": { "type": "string" },
+        "action": { "type": "string" },
+        "summary": { "type": "string" },
+        "actorEmail": { "type": "string", "format": "email" }
+      },
+      "required": ["id", "timestamp", "lang", "section", "action", "summary"]
+    }
+  },
+  "firestore": {
+    "appConfig/main": {
+      "schema": "AppConfigDoc",
+      "description": "Singleton document storing Admin Settings configuration readable by all visitors and writable only by housamm81@gmail.com."
+    },
+    "helpBundles/{lang}": {
+      "schema": "HelpBundleDoc",
+      "description": "Per-language Help Center bundle (en, it, pl, cs) readable by all visitors and writable only by housamm81@gmail.com."
+    },
+    "helpMedia/{mediaId}": {
+      "schema": "HelpMediaMeta",
+      "description": "Metadata document for chunked Firestore media fallback."
+    },
+    "helpMedia/{mediaId}/chunks/{chunkIndex}": {
+      "schema": "HelpMediaChunk",
+      "description": "Individual base64 chunks belonging to a chunked media asset."
+    },
+    "helpAuditLogs/{entryId}": {
+      "schema": "HelpAuditLog",
+      "description": "Admin activity log readable and writable only by housamm81@gmail.com."
+    }
+  }
+}

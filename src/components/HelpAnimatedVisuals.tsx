@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, Film, Pause, Pencil, Play, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Film, Loader2, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import { HelpAnimationText } from '../data/helpContent';
 import { CustomGifGuide } from '../types/helpAdmin';
+import {
+  formatFileSize,
+  isVideoMimeOrUrl,
+  useResolvedMediaUrl,
+} from '../utils/mediaStorage';
 
 interface AnimatedCardProps {
   anim: HelpAnimationText;
@@ -517,6 +522,14 @@ export const HelpCustomGifCard: React.FC<HelpCustomGifCardProps> = ({
 }) => {
   const [imgErr, setImgErr] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const { resolvedUrl, loading } = useResolvedMediaUrl(gif.mediaUrl);
+
+  useEffect(() => {
+    setImgErr(false);
+  }, [resolvedUrl]);
+
+  const isVideo =
+    gif.mediaType === 'video' || isVideoMimeOrUrl(gif.mediaUrl, gif.mimeType);
 
   return (
     <div
@@ -526,10 +539,16 @@ export const HelpCustomGifCard: React.FC<HelpCustomGifCardProps> = ({
     >
       <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[11px] text-slate-500">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
             <span className="font-semibold text-[#003366]">{gif.badge}</span>
             <span aria-hidden="true">·</span>
-            <span>Custom GIF</span>
+            <span>{isVideo ? 'Custom Video' : 'Custom GIF / Media'}</span>
+            {gif.sizeBytes ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono">{formatFileSize(gif.sizeBytes)}</span>
+              </>
+            ) : null}
             {gif.hidden && (
               <>
                 <span aria-hidden="true">·</span>
@@ -558,7 +577,7 @@ export const HelpCustomGifCard: React.FC<HelpCustomGifCardProps> = ({
                 type="button"
                 onClick={onToggleHidden}
                 className="p-1.5 rounded border border-slate-300 bg-white text-slate-600 hover:text-[#003366] cursor-pointer"
-                title={gif.hidden ? 'Show GIF' : 'Hide GIF'}
+                title={gif.hidden ? 'Show guide' : 'Hide guide'}
               >
                 {gif.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
               </button>
@@ -568,7 +587,7 @@ export const HelpCustomGifCard: React.FC<HelpCustomGifCardProps> = ({
                 type="button"
                 onClick={() => setConfirmDelete(true)}
                 className="p-1.5 rounded border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
-                title="Delete GIF guide"
+                title="Delete media guide"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -599,18 +618,35 @@ export const HelpCustomGifCard: React.FC<HelpCustomGifCardProps> = ({
       </div>
 
       <div className="p-3 bg-[#f8fafc] flex-1 flex items-center justify-center min-h-[200px]">
-        {!imgErr ? (
-          <img
-            src={gif.mediaUrl}
-            alt={gif.title}
-            referrerPolicy="no-referrer"
-            onError={() => setImgErr(true)}
-            className="max-h-60 w-full object-contain rounded-lg border border-slate-200 bg-white"
-          />
+        {loading ? (
+          <div className="flex flex-col items-center justify-center text-slate-500 p-6 text-center">
+            <Loader2 className="w-6 h-6 animate-spin text-[#003366] mb-2" />
+            <span className="text-xs font-medium">Loading cloud media…</span>
+          </div>
+        ) : !imgErr && resolvedUrl ? (
+          isVideo ? (
+            <video
+              src={resolvedUrl}
+              controls
+              loop
+              muted
+              playsInline
+              onError={() => setImgErr(true)}
+              className="max-h-64 w-full rounded-lg border border-slate-200 bg-slate-950"
+            />
+          ) : (
+            <img
+              src={resolvedUrl}
+              alt={gif.title}
+              referrerPolicy="no-referrer"
+              onError={() => setImgErr(true)}
+              className="max-h-60 w-full object-contain rounded-lg border border-slate-200 bg-white"
+            />
+          )
         ) : (
           <div className="flex flex-col items-center justify-center text-slate-400 p-6 text-center">
             <Film className="w-8 h-8 mb-2" />
-            <span className="text-xs font-medium text-slate-600">Unable to load GIF media</span>
+            <span className="text-xs font-medium text-slate-600">Unable to load media</span>
           </div>
         )}
       </div>

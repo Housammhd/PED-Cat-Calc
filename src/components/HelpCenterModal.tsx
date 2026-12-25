@@ -4,11 +4,16 @@ import {
   ArrowUp,
   ArrowUpRight,
   BookOpen,
+  CheckCircle2,
+  Cloud,
+  CloudOff,
   Copy,
+  FileText,
   Film,
   Globe,
   GraduationCap,
   Image as ImageIcon,
+  Loader2,
   LogOut,
   Pencil,
   Plus,
@@ -19,6 +24,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { useFirebaseAuth } from '../contexts/FirebaseAuthContext';
 import { CATEGORY_META, createDefaultInput } from '../data/defaults';
 import {
   GlossaryGroupId,
@@ -35,16 +41,20 @@ import {
   CustomGifGuide,
   EditableHelpStore,
   HelpAdminAuditEntry,
+  HelpAttachment,
   HelpRecommendation,
 } from '../types/helpAdmin';
 import {
-  HELP_ADMIN_STORAGE_KEYS,
+  appendCloudAuditEntry,
+  loadCloudAuditLog,
+  loadCloudHelpStore,
+  saveCloudHelpStore,
+} from '../utils/cloudSync';
+import {
   buildHelpRecommendations,
   createDefaultHelpStore,
-  loadHelpAdminPasscode,
   loadHelpAuditLog,
   loadStoredHelpStore,
-  saveHelpAdminPasscode,
   saveHelpAuditLog,
   saveHelpStore,
 } from '../utils/helpStorage';
@@ -53,7 +63,9 @@ import { HelpAdminSignInModal } from './HelpAdminSignInModal';
 import { HelpAdminStudioTab } from './HelpAdminStudioTab';
 import { HelpAnimatedCard, HelpCustomGifCard } from './HelpAnimatedVisuals';
 import { HelpAnnotatedPicture } from './HelpAnnotatedPicture';
+import { HelpAttachmentCard } from './HelpAttachmentCard';
 import {
+  AttachmentEditorModal,
   BuiltinAnimEditorModal,
   CustomGifEditorModal,
   ExampleEditorModal,
@@ -72,7 +84,20 @@ interface HelpCenterModalProps {
   onShowToast: (msg: string) => void;
 }
 
-type HelpSubTab = 'glossary' | 'pictures' | 'animations' | 'examples' | 'admin-studio';
+type HelpSubTab =
+  | 'glossary'
+  | 'pictures'
+  | 'animations'
+  | 'examples'
+  | 'attachments'
+  | 'admin-studio';
+
+const ATTACHMENTS_TAB_LABELS: Record<HelpLang, string> = {
+  en: 'Documents & Files',
+  it: 'Documenti e File',
+  pl: 'Dokumenty i Pliki',
+  cs: 'Dokumenty a Soubory',
+};
 
 export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
   isOpen,
@@ -84,21 +109,25 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
   onLoadExample,
   onShowToast,
 }) => {
+  const { user, isAdmin, signOutAdmin } = useFirebaseAuth();
+
   const [store, setStore] = useState<EditableHelpStore>(() => loadStoredHelpStore());
   const [undoStack, setUndoStack] = useState<EditableHelpStore[]>([]);
   const [auditLog, setAuditLog] = useState<HelpAdminAuditEntry[]>(() => loadHelpAuditLog());
-  const [passcode, setPasscode] = useState<string>(() =>
-    loadHelpAdminPasscode(config.adminPin)
-  );
-  const [signedInAdminEmail, setSignedInAdminEmail] = useState<string | null>(() => {
-    try {
-      const saved = sessionStorage.getItem(HELP_ADMIN_STORAGE_KEYS.SESSION);
-      return saved === AUTHORIZED_HELP_ADMIN_EMAIL ? saved : null;
-    } catch {
-      return null;
-    }
-  });
   const [signInOpen, setSignInOpen] = useState(false);
+
+  // Firebase Cloud Sync State
+  const [cloudStatus, setCloudStatus] = useState<{
+    syncing: boolean;
+    source: 'cloud' | 'local' | 'default';
+    lastSavedAt?: string;
+    error?: string | null;
+  }>({
+    syncing: false,
+    source: 'local',
+    lastSavedAt: undefined,
+    error: null,
+  });
 
   const [subTab, setSubTab] = useState<HelpSubTab>('glossary');
   const [searchQuery, setSearchQuery] = useState('');
@@ -123,9 +152,50 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
     open: boolean;
     item: TrainingExample | null;
   }>({ open: false, item: null });
+  const [attachmentEditor, setAttachmentEditor] = useState<{
+    open: boolean;
+    item: HelpAttachment | null;
+  }>({ open: false, item: null });
 
-  const isAdmin = signedInAdminEmail === AUTHORIZED_HELP_ADMIN_EMAIL;
   const content = store[language];
+
+  // Hydrate Help Center from Firebase Firestore on mount
+  useEffect(() => {
+    let active = true;
+    void loadCloudHelpStore().then((res) => {
+      if (!active) return;
+      if (res.data) {
+        setStore(res.data);
+        saveHelpStore(res.data);
+        setCloudStatus({
+          syncing: false,
+          source: 'cloud',
+          lastSavedAt: res.updatedAt,
+          error: null,
+        });
+      } else if (res.error) {
+        setCloudStatus((prev) => ({ ...prev, error: res.error }));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load cloud audit log once admin is signed in
+  useEffect(() => {
+    if (!isAdmin) return;
+    let active = true;
+    void loadCloudAuditLog().then((cloudEntries) => {
+      if (active && cloudEntries.length > 0) {
+        setAuditLog(cloudEntries);
+        saveHelpAuditLog(cloudEntries);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -136,7 +206,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
         pictureEditor.open ||
         Boolean(builtinAnimEditor) ||
         customGifEditor.open ||
-        exampleEditor.open;
+        exampleEditor.open ||
+        attachmentEditor.open;
       if (e.key === 'Escape' && !hasNestedModal) {
         onClose();
       }
@@ -152,9 +223,40 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
     builtinAnimEditor,
     customGifEditor.open,
     exampleEditor.open,
+    attachmentEditor.open,
   ]);
 
-  // Helper to commit store mutation with Undo snapshot, localStorage persistence & Audit Log
+  const syncLangsToCloud = async (
+    nextStore: EditableHelpStore,
+    langs: HelpLang[],
+    entry?: HelpAdminAuditEntry
+  ) => {
+    if (!isAdmin) return;
+    setCloudStatus((prev) => ({ ...prev, syncing: true, error: null }));
+    const res = await saveCloudHelpStore(nextStore, langs);
+    if (res.ok) {
+      setCloudStatus({
+        syncing: false,
+        source: 'cloud',
+        lastSavedAt: res.updatedAt || new Date().toISOString(),
+        error: null,
+      });
+      if (entry) {
+        void appendCloudAuditEntry(entry, 'help');
+      }
+    } else {
+      setCloudStatus((prev) => ({
+        ...prev,
+        syncing: false,
+        error: res.error || 'Could not save Help Center edits to Firebase Cloud.',
+      }));
+      onShowToast(
+        res.error || 'Could not save Help Center edits to Firebase Cloud.'
+      );
+    }
+  };
+
+  // Helper to commit store mutation with Undo snapshot, Cloud Firestore sync & Audit Log
   const commitStore = (
     mutator: (draft: EditableHelpStore) => EditableHelpStore,
     action: string,
@@ -164,16 +266,12 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
     setUndoStack((prev) => [structuredClone(store), ...prev].slice(0, 20));
     const next = mutator(structuredClone(store));
     setStore(next);
-    const saved = saveHelpStore(next);
-    if (!saved) {
-      onShowToast(
-        'Warning: Browser storage quota full. Export JSON backup or use smaller images/URLs.'
-      );
-    }
+    saveHelpStore(next);
+
     const entry: HelpAdminAuditEntry = {
-      id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: `audit_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       timestamp: new Date().toISOString(),
-      actor: signedInAdminEmail ?? AUTHORIZED_HELP_ADMIN_EMAIL,
+      actor: user?.email ?? AUTHORIZED_HELP_ADMIN_EMAIL,
       lang: auditLang,
       action,
       detail,
@@ -183,6 +281,10 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       saveHelpAuditLog(updated);
       return updated;
     });
+
+    const langsToSave: HelpLang[] =
+      auditLang === 'ALL' ? ['en', 'it', 'pl', 'cs'] : [auditLang];
+    void syncLangsToCloud(next, langsToSave, entry);
   };
 
   const handleUndo = () => {
@@ -191,31 +293,27 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
     setUndoStack(rest);
     setStore(previous);
     saveHelpStore(previous);
-    onShowToast('Reverted last Help Center change.');
+    void syncLangsToCloud(previous, ['en', 'it', 'pl', 'cs']);
+    onShowToast('Reverted last Help Center change and synced to Firebase Cloud.');
+  };
+
+  const handleSyncAllToCloud = () => {
+    void syncLangsToCloud(store, ['en', 'it', 'pl', 'cs']).then(() => {
+      onShowToast('Published all 4 Help Center languages (EN, IT, PL, CS) to Firebase Cloud.');
+    });
   };
 
   const handleAdminSignInSuccess = (email: string) => {
-    setSignedInAdminEmail(email);
-    try {
-      sessionStorage.setItem(HELP_ADMIN_STORAGE_KEYS.SESSION, email);
-    } catch {
-      // ignore
-    }
     setSignInOpen(false);
-    onShowToast(`Signed in to Help Admin as ${email}. Full editing enabled.`);
+    onShowToast(`Signed in via Google as ${email}. Admin Settings & Help Studio unlocked.`);
   };
 
-  const handleAdminSignOut = () => {
-    setSignedInAdminEmail(null);
-    try {
-      sessionStorage.removeItem(HELP_ADMIN_STORAGE_KEYS.SESSION);
-    } catch {
-      // ignore
-    }
+  const handleAdminSignOut = async () => {
+    await signOutAdmin();
     if (subTab === 'admin-studio') {
       setSubTab('glossary');
     }
-    onShowToast('Signed out of Help Admin mode.');
+    onShowToast('Signed out of Admin session.');
   };
 
   const recommendations = useMemo(
@@ -665,16 +763,48 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
     onShowToast('Restored all 4 Help languages to factory defaults.');
   };
 
-  const handleChangePasscode = (nextPin: string) => {
-    setPasscode(nextPin);
-    saveHelpAdminPasscode(nextPin);
-    onShowToast('Help Admin passcode updated for housamm81@gmail.com.');
+  // Large Document / Media Attachments CRUD
+  const handleSaveAttachment = (att: HelpAttachment, cloneAll: boolean) => {
+    const isEdit = Boolean(attachmentEditor.item);
+    commitStore(
+      (draft) => {
+        const langs: HelpLang[] = cloneAll ? ['en', 'it', 'pl', 'cs'] : [language];
+        for (const l of langs) {
+          const list = draft[l].attachments ?? [];
+          const exists = list.some((a) => a.id === att.id);
+          draft[l].attachments = exists
+            ? list.map((a) => (a.id === att.id ? att : a))
+            : [att, ...list];
+        }
+        return draft;
+      },
+      isEdit ? 'Edited Attachment' : 'Uploaded Attachment',
+      `"${att.title}" (${att.fileName})`,
+      cloneAll ? 'ALL' : language
+    );
+    setAttachmentEditor({ open: false, item: null });
+    onShowToast(`Saved "${att.title}" to Firebase Cloud.`);
+  };
+
+  const handleDeleteAttachment = (att: HelpAttachment) => {
+    commitStore(
+      (draft) => {
+        draft[language].attachments = (draft[language].attachments ?? []).filter(
+          (a) => a.id !== att.id
+        );
+        return draft;
+      },
+      'Deleted Attachment',
+      `"${att.title}"`
+    );
+    onShowToast(`Removed "${att.title}".`);
   };
 
   if (!isOpen) return null;
 
   const hiddenAnimIds = new Set(content.hiddenAnimationIds ?? []);
   const customGifs = content.customGifs ?? [];
+  const attachments = content.attachments ?? [];
 
   return (
     <div
@@ -771,12 +901,27 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
         {/* Admin Mode Quick Action Ribbon (visible only when signed in as housamm81@gmail.com) */}
         {isAdmin && (
           <div className="bg-[#e6eef7] border-b border-[#003366]/20 px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-            <div className="flex items-center gap-2 text-[#003366] font-semibold">
-              <span>Admin Editing Active ({language.toUpperCase()})</span>
+            <div className="flex flex-wrap items-center gap-2 text-[#003366] font-semibold">
+              <span>Admin Cloud Editing ({language.toUpperCase()})</span>
               <span aria-hidden="true" className="text-slate-400">·</span>
-              <span className="font-normal text-slate-700">
-                Add, edit, duplicate, reorder, hide, or delete any item directly below.
-              </span>
+              {cloudStatus.syncing ? (
+                <span className="inline-flex items-center gap-1 text-[#003366]">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  Syncing to Firebase…
+                </span>
+              ) : cloudStatus.error ? (
+                <span className="inline-flex items-center gap-1 text-red-700">
+                  <CloudOff className="w-3 h-3" />
+                  Cloud sync error (open Admin Studio)
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-emerald-800">
+                  <CheckCircle2 className="w-3 h-3" />
+                  {cloudStatus.lastSavedAt
+                    ? `Saved to Cloud · ${new Date(cloudStatus.lastSavedAt).toLocaleTimeString()}`
+                    : 'Connected to Firebase Cloud'}
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2">
               {undoStack.length > 0 && (
@@ -795,7 +940,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#003366] text-white font-semibold hover:bg-[#0b3d70] cursor-pointer"
               >
                 <Sparkles className="w-3 h-3" />
-                Recommendations ({recommendations.length})
+                Admin Studio ({recommendations.length})
               </button>
             </div>
           </div>
@@ -810,11 +955,19 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                 { id: 'pictures', label: content.tabs.pictures, icon: ImageIcon },
                 { id: 'animations', label: content.tabs.animations, icon: Film },
                 { id: 'examples', label: content.tabs.examples, icon: GraduationCap },
+                {
+                  id: 'attachments' as HelpSubTab,
+                  label:
+                    attachments.length > 0
+                      ? `${ATTACHMENTS_TAB_LABELS[language]} (${attachments.length})`
+                      : ATTACHMENTS_TAB_LABELS[language],
+                  icon: FileText,
+                },
                 ...(isAdmin
                   ? [
                       {
                         id: 'admin-studio' as HelpSubTab,
-                        label: `Admin Studio & Recommendations`,
+                        label: `Admin Studio & Cloud Sync`,
                         icon: ShieldCheck,
                       },
                     ]
@@ -1275,7 +1428,60 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
             </div>
           )}
 
-          {/* TAB 5 (ADMIN ONLY): ADMIN STUDIO & RECOMMENDATIONS */}
+          {/* TAB 5: DOCUMENTS & LARGE FILES LIBRARY (PDFs, Videos, Manuals, Drawings) */}
+          {subTab === 'attachments' && (
+            <div className="space-y-4">
+              <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-bold text-[#003366] flex items-center gap-2">
+                    <Cloud className="w-4 h-4 text-[#003366]" />
+                    {ATTACHMENTS_TAB_LABELS[language]} ({attachments.length})
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Cloud-hosted PED / EN standards, engineering manuals, technical drawings, and training videos (up to 100 MB per file).
+                  </p>
+                </div>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setAttachmentEditor({ open: true, item: null })}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#003366] text-white text-xs font-semibold hover:bg-[#0b3d70] cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Upload Large File (PDF / Video / Image)
+                  </button>
+                )}
+              </div>
+
+              {attachments.length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-2">
+                  <FileText className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="text-sm font-semibold text-slate-700">
+                    No uploaded documents or media files in {language.toUpperCase()} yet.
+                  </p>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    {isAdmin
+                      ? 'Click "Upload Large File" above to upload PDFs, standards extracts, high-resolution drawings, or MP4/WebM training clips to Firebase Cloud.'
+                      : 'Sign in as administrator to upload shared PDFs, manuals, and training videos for your team.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {attachments.map((att) => (
+                    <HelpAttachmentCard
+                      key={`${language}-${att.id}`}
+                      attachment={att}
+                      adminMode={isAdmin}
+                      onEdit={() => setAttachmentEditor({ open: true, item: att })}
+                      onDelete={() => handleDeleteAttachment(att)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 6 (ADMIN ONLY): ADMIN STUDIO & CLOUD SYNC */}
           {subTab === 'admin-studio' && isAdmin && (
             <HelpAdminStudioTab
               store={store}
@@ -1283,6 +1489,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
               recommendations={recommendations}
               auditLog={auditLog}
               undoCount={undoStack.length}
+              cloudStatus={cloudStatus}
+              onSyncAllToCloud={handleSyncAllToCloud}
               onUndo={handleUndo}
               onRunRecommendation={handleRunRecommendation}
               onUpdateHeaderMeta={(title, subtitle) => {
@@ -1295,13 +1503,12 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                   'Updated Help Header',
                   `"${title}"`
                 );
-                onShowToast(`Saved ${language.toUpperCase()} Help header copy.`);
+                onShowToast(`Saved ${language.toUpperCase()} Help header copy to Firebase Cloud.`);
               }}
               onExportJson={handleExportHelpJson}
               onImportJson={handleImportHelpJson}
               onResetLanguage={handleResetLanguage}
               onResetAllLanguages={handleResetAllLanguages}
-              onChangePasscode={handleChangePasscode}
               onSelectLanguage={onChangeLanguage}
             />
           )}
@@ -1311,7 +1518,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       {/* NESTED ADMIN MODALS */}
       <HelpAdminSignInModal
         isOpen={signInOpen}
-        expectedPasscode={passcode}
         onSuccess={handleAdminSignInSuccess}
         onClose={() => setSignInOpen(false)}
       />
@@ -1355,6 +1561,14 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
           currentCalculatorInput={currentCalculatorInput}
           onSave={handleSaveExample}
           onClose={() => setExampleEditor({ open: false, item: null })}
+        />
+      )}
+
+      {attachmentEditor.open && (
+        <AttachmentEditorModal
+          initial={attachmentEditor.item}
+          onSave={handleSaveAttachment}
+          onClose={() => setAttachmentEditor({ open: false, item: null })}
         />
       )}
     </div>

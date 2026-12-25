@@ -1,16 +1,27 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Cloud,
+  CloudOff,
   Download,
-  KeyRound,
-  Lock,
+  Loader2,
+  LogOut,
+  Pencil,
+  Play,
   Plus,
   RotateCcw,
   Save,
+  ShieldCheck,
   Trash2,
-  Unlock,
+  Undo2,
   Upload,
+  X,
 } from 'lucide-react';
+import { useFirebaseAuth } from '../contexts/FirebaseAuthContext';
 import { DEFAULT_CONFIG } from '../data/defaults';
+import { AUTHORIZED_ADMIN_EMAIL, FIREBASE_PROJECT_ID } from '../firebase';
 import {
   AppConfig,
   FluidGroup,
@@ -18,47 +29,126 @@ import {
   HeaderMaterial,
   JointType,
 } from '../types/ped';
+import { CloudSaveResult } from '../utils/cloudSync';
 
 interface AdminSettingsViewProps {
   config: AppConfig;
-  onUpdateConfig: (nextConfig: AppConfig) => void;
+  cloudMeta: {
+    source: 'cloud' | 'local' | 'default';
+    updatedAt?: string;
+    updatedBy?: string;
+    loadError?: string;
+  };
+  onSaveConfigToCloud: (nextConfig: AppConfig) => Promise<CloudSaveResult>;
+  onApplyDefaultsToCalculator: (nextConfig: AppConfig) => void;
   onShowToast: (message: string) => void;
 }
 
 export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
   config,
-  onUpdateConfig,
+  cloudMeta,
+  onSaveConfigToCloud,
+  onApplyDefaultsToCalculator,
   onShowToast,
 }) => {
-  const [isUnlocked, setIsUnlocked] = useState(false);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
+  const {
+    user,
+    authReady,
+    isAdmin,
+    isSigningIn,
+    authError,
+    signInWithGoogle,
+    signOutAdmin,
+  } = useFirebaseAuth();
+
+  // Draft editing state (explicit Save to Cloud with live feedback)
+  const [draft, setDraft] = useState<AppConfig>(() => structuredClone(config));
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [lastSavedAt, setLastSavedAt] = useState<string | undefined>(
+    cloudMeta.updatedAt
+  );
+
+  // Sync draft when remote config loads from Firestore and user has no unsaved local edits
+  const hasUnsavedChanges = useMemo(
+    () =>
+      JSON.stringify({
+        applications: draft.applications,
+        refrigerants: draft.refrigerants,
+        defaults: draft.defaults,
+      }) !==
+      JSON.stringify({
+        applications: config.applications,
+        refrigerants: config.refrigerants,
+        defaults: config.defaults,
+      }),
+    [draft, config]
+  );
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) {
+      setDraft(structuredClone(config));
+    }
+  }, [config]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (cloudMeta.updatedAt) {
+      setLastSavedAt(cloudMeta.updatedAt);
+    }
+  }, [cloudMeta.updatedAt]);
 
   // New application form state
   const [newAppLabel, setNewAppLabel] = useState('');
   const [newAppState, setNewAppState] = useState<FluidState>('GAS');
   const [newAppPiping, setNewAppPiping] = useState(true);
+  const [editingAppId, setEditingAppId] = useState<string | null>(null);
+  const [editAppLabel, setEditAppLabel] = useState('');
+  const [editAppState, setEditAppState] = useState<FluidState>('GAS');
+  const [editAppPiping, setEditAppPiping] = useState(true);
 
   // New refrigerant form state
   const [newRefLabel, setNewRefLabel] = useState('');
   const [newRefGroup, setNewRefGroup] = useState<FluidGroup>(2);
   const [newRefClass, setNewRefClass] = useState('A1');
+  const [editingRefId, setEditingRefId] = useState<string | null>(null);
+  const [editRefLabel, setEditRefLabel] = useState('');
+  const [editRefGroup, setEditRefGroup] = useState<FluidGroup>(2);
+  const [editRefClass, setEditRefClass] = useState('A1');
 
-  // Change PIN state
-  const [newPin, setNewPin] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
-
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleUnlock = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (pinInput === config.adminPin) {
-      setIsUnlocked(true);
-      setPinError('');
-      setPinInput('');
-    } else {
-      setPinError('Incorrect PIN. Default PIN is admin123.');
+  const commitSaveToCloud = async (
+    targetConfig: AppConfig,
+    successToast?: string
+  ) => {
+    setSaveError(null);
+    setIsSaving(true);
+    try {
+      const res = await onSaveConfigToCloud(targetConfig);
+      if (res.ok) {
+        setLastSavedAt(res.updatedAt || new Date().toISOString());
+        setDraft(structuredClone(targetConfig));
+        onShowToast(
+          successToast ||
+            'Admin Settings saved to Firebase Cloud (ped-cat-calc).'
+        );
+      } else {
+        setSaveError(res.error || 'Could not save Admin Settings to Firebase.');
+      }
+    } finally {
+      setIsSaving(false);
     }
+  };
+
+  const handleSaveDraft = () => {
+    void commitSaveToCloud(draft);
+  };
+
+  const handleDiscardDraft = () => {
+    setDraft(structuredClone(config));
+    setSaveError(null);
+    onShowToast('Reverted unsaved Admin Settings edits.');
   };
 
   const handleAddApplication = (e: React.FormEvent) => {
@@ -66,10 +156,10 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
     const label = newAppLabel.trim();
     if (!label) return;
     const id = `app-${Date.now()}`;
-    onUpdateConfig({
-      ...config,
+    setDraft((prev) => ({
+      ...prev,
       applications: [
-        ...config.applications,
+        ...prev.applications,
         {
           id,
           label,
@@ -78,25 +168,45 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
           notes: 'Custom engineering application',
         },
       ],
-    });
+    }));
     setNewAppLabel('');
-    onShowToast(`Added application "${label}".`);
+    setSaveError(null);
+  };
+
+  const handleSaveAppEdit = (id: string) => {
+    const label = editAppLabel.trim();
+    if (!label) return;
+    setDraft((prev) => ({
+      ...prev,
+      applications: prev.applications.map((a) =>
+        a.id === id
+          ? {
+              ...a,
+              label,
+              fluidState: editAppState,
+              pipingEligible: editAppPiping,
+            }
+          : a
+      ),
+    }));
+    setEditingAppId(null);
   };
 
   const handleDeleteApplication = (id: string) => {
-    if (config.applications.length <= 1) {
+    if (draft.applications.length <= 1) {
       onShowToast('At least one application must remain.');
       return;
     }
-    const nextApps = config.applications.filter((a) => a.id !== id);
+    const nextApps = draft.applications.filter((a) => a.id !== id);
     const nextDefaultApp =
-      config.defaults.applicationId === id ? nextApps[0].id : config.defaults.applicationId;
-    onUpdateConfig({
-      ...config,
+      draft.defaults.applicationId === id
+        ? nextApps[0].id
+        : draft.defaults.applicationId;
+    setDraft((prev) => ({
+      ...prev,
       applications: nextApps,
-      defaults: { ...config.defaults, applicationId: nextDefaultApp },
-    });
-    onShowToast('Removed application from dropdown list.');
+      defaults: { ...prev.defaults, applicationId: nextDefaultApp },
+    }));
   };
 
   const handleAddRefrigerant = (e: React.FormEvent) => {
@@ -104,10 +214,10 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
     const label = newRefLabel.trim();
     if (!label) return;
     const id = `ref-${Date.now()}`;
-    onUpdateConfig({
-      ...config,
+    setDraft((prev) => ({
+      ...prev,
       refrigerants: [
-        ...config.refrigerants,
+        ...prev.refrigerants,
         {
           id,
           label,
@@ -119,29 +229,54 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
               : 'Group 2 — Non-flammable/Non-toxic fluid',
         },
       ],
-    });
+    }));
     setNewRefLabel('');
-    onShowToast(`Added refrigerant "${label}".`);
+    setSaveError(null);
+  };
+
+  const handleSaveRefEdit = (id: string) => {
+    const label = editRefLabel.trim();
+    if (!label) return;
+    setDraft((prev) => ({
+      ...prev,
+      refrigerants: prev.refrigerants.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              label,
+              group: editRefGroup,
+              safetyClass:
+                editRefClass.trim() || (editRefGroup === 1 ? 'A2L' : 'A1'),
+              hazardNote:
+                editRefGroup === 1
+                  ? 'Group 1 — Flammable/Toxic fluid'
+                  : 'Group 2 — Non-flammable/Non-toxic fluid',
+            }
+          : r
+      ),
+    }));
+    setEditingRefId(null);
   };
 
   const handleDeleteRefrigerant = (id: string) => {
-    if (config.refrigerants.length <= 1) {
+    if (draft.refrigerants.length <= 1) {
       onShowToast('At least one refrigerant must remain.');
       return;
     }
-    const nextRefs = config.refrigerants.filter((r) => r.id !== id);
+    const nextRefs = draft.refrigerants.filter((r) => r.id !== id);
     const nextDefaultRef =
-      config.defaults.refrigerantId === id ? nextRefs[0].id : config.defaults.refrigerantId;
-    onUpdateConfig({
-      ...config,
+      draft.defaults.refrigerantId === id
+        ? nextRefs[0].id
+        : draft.defaults.refrigerantId;
+    setDraft((prev) => ({
+      ...prev,
       refrigerants: nextRefs,
-      defaults: { ...config.defaults, refrigerantId: nextDefaultRef },
-    });
-    onShowToast('Removed refrigerant from dropdown list.');
+      defaults: { ...prev.defaults, refrigerantId: nextDefaultRef },
+    }));
   };
 
   const handleExportConfig = () => {
-    const blob = new Blob([JSON.stringify(config, null, 2)], {
+    const blob = new Blob([JSON.stringify(draft, null, 2)], {
       type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
@@ -169,12 +304,16 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
           onShowToast('Invalid configuration JSON structure.');
           return;
         }
-        onUpdateConfig({
+        const merged: AppConfig = {
           ...DEFAULT_CONFIG,
           ...parsed,
           defaults: { ...DEFAULT_CONFIG.defaults, ...parsed.defaults },
-        });
-        onShowToast('Configuration imported successfully.');
+        };
+        setDraft(merged);
+        void commitSaveToCloud(
+          merged,
+          'Imported JSON and saved configuration to Firebase Cloud.'
+        );
       } catch {
         onShowToast('Could not parse JSON file. Check formatting.');
       }
@@ -183,75 +322,172 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
     e.target.value = '';
   };
 
-  if (!isUnlocked) {
+  // =========================================================================
+  // LOCKED STATE: UNIFIED GOOGLE SIGN-IN GATE
+  // =========================================================================
+  if (!isAdmin) {
     return (
-      <div className="max-w-md mx-auto my-8 bg-white border border-slate-200 rounded-xl shadow-xs p-6">
+      <div className="max-w-md mx-auto my-8 bg-white border border-slate-200 rounded-xl shadow-xs p-6 space-y-4">
         <div className="flex items-center gap-3 pb-4 border-b border-slate-200">
           <div className="w-10 h-10 rounded-lg bg-[#e6eef7] text-[#003366] flex items-center justify-center shrink-0">
-            <Lock className="w-5 h-5" />
+            <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-base font-bold text-[#003366]">Admin Settings Locked</h1>
+            <h1 className="text-base font-bold text-[#003366]">
+              Admin Settings — Google Sign-In
+            </h1>
             <p className="text-xs text-slate-500">
-              Enter the administrator PIN to manage dropdown lists and default parameters.
+              Cloud-synced configuration for project{' '}
+              <span className="font-mono font-semibold">{FIREBASE_PROJECT_ID}</span>
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleUnlock} className="space-y-4 pt-4">
+        <div className="p-3 rounded-lg bg-[#f2f6fb] border border-[#003366]/15 text-xs text-slate-700 space-y-1">
           <div>
-            <label
-              htmlFor="admin-pin-input"
-              className="block text-xs font-semibold text-slate-700 mb-1"
-            >
-              Administrator PIN
-            </label>
-            <input
-              id="admin-pin-input"
-              type="password"
-              value={pinInput}
-              onChange={(e) => {
-                setPinInput(e.target.value);
-                if (pinError) setPinError('');
-              }}
-              placeholder="Enter PIN (default: admin123)"
-              className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
-              autoFocus
-            />
-            {pinError && <p className="text-xs text-red-600 mt-1.5">{pinError}</p>}
+            Authorized admin account:{' '}
+            <strong className="font-mono text-[#003366]">
+              {AUTHORIZED_ADMIN_EMAIL}
+            </strong>
           </div>
+          <p className="text-[11px] text-slate-600 leading-relaxed">
+            Signing in once unlocks both <strong>Admin Settings</strong> and{' '}
+            <strong>Help Center Admin Studio</strong> across all tabs, and saves every change to Firebase Cloud so GitHub Pages visitors see updates automatically.
+          </p>
+        </div>
 
-          <button
-            type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] rounded-lg transition-colors cursor-pointer"
-          >
-            <Unlock className="w-4 h-4" />
-            Unlock Admin Settings
-          </button>
-        </form>
+        {authError && (
+          <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+            <span className="leading-relaxed">{authError}</span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={!authReady || isSigningIn}
+          onClick={() => void signInWithGoogle()}
+          className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+        >
+          {isSigningIn || !authReady ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              {!authReady ? 'Checking session…' : 'Opening Google Sign-In…'}
+            </>
+          ) : (
+            <>
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#ffffff"
+                  d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.46-1.69 4.28-5.27 4.28-3.17 0-5.76-2.63-5.76-5.86s2.59-5.86 5.76-5.86c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 4.1 14.69 3.2 12.17 3.2 7.21 3.2 3.2 7.21 3.2 12.5s4.01 9.3 8.97 9.3c5.18 0 8.61-3.64 8.61-8.77 0-.59-.07-1.26-.16-1.93z"
+                />
+              </svg>
+              Sign in with Google
+            </>
+          )}
+        </button>
       </div>
     );
   }
 
+  // =========================================================================
+  // UNLOCKED ADMIN CONFIGURATION VIEW
+  // =========================================================================
   return (
     <div className="space-y-5">
-      {/* Header & JSON Import/Export Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-lg font-bold text-[#003366]">
-              Admin Configuration &amp; Dropdown Lists
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Changes take effect immediately across the calculator and persist in local browser storage.
+      {/* Header & Live Cloud Save Bar */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-bold text-[#003366]">
+                Admin Configuration &amp; Dropdown Lists
+              </h1>
+              {isSaving ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-[#003366] border border-blue-200">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  Saving to Cloud…
+                </span>
+              ) : hasUnsavedChanges ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-300">
+                  Unsaved changes
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  <CheckCircle2 className="w-3 h-3" />
+                  {lastSavedAt
+                    ? `Saved to Cloud · ${new Date(lastSavedAt).toLocaleTimeString()}`
+                    : 'Synced with Firebase'}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500">
+              Signed in as{' '}
+              <strong className="font-mono text-[#003366]">
+                {user?.email || AUTHORIZED_ADMIN_EMAIL}
+              </strong>{' '}
+              · Edit defaults, applications, or refrigerants below, then click{' '}
+              <strong>Save to Cloud</strong> to publish for all users.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {hasUnsavedChanges && (
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={handleDiscardDraft}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                Discard
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={!hasUnsavedChanges || isSaving}
+              onClick={handleSaveDraft}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg shadow-xs transition-colors cursor-pointer"
+            >
+              {isSaving ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Save className="w-3.5 h-3.5" />
+              )}
+              Save to Cloud
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onApplyDefaultsToCalculator(draft);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003366] bg-[#e6eef7] border border-[#003366]/25 rounded-lg hover:bg-[#d8e6f4] cursor-pointer"
+              title="Apply these default values immediately to the live Calculator workspace"
+            >
+              <Play className="w-3.5 h-3.5" />
+              Apply Defaults to Calculator
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void signOutAdmin()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sign Out
+            </button>
+          </div>
+        </div>
+
+        {/* Secondary Toolbar: Export / Import / Factory Defaults */}
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleExportConfig}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003366] bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#003366] bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Export Config JSON
@@ -267,144 +503,175 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003366] bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#003366] bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
               Import Config JSON
             </button>
+          </div>
 
-            {!confirmReset ? (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Factory Defaults
-              </button>
-            ) : (
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-red-50 border border-red-300 rounded-lg text-xs">
-                <span className="font-semibold text-red-800">Reset all config?</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onUpdateConfig(DEFAULT_CONFIG);
-                    setConfirmReset(false);
-                    onShowToast('Configuration restored to factory defaults.');
-                  }}
-                  className="px-2 py-0.5 rounded bg-red-600 text-white font-semibold cursor-pointer"
-                >
-                  Confirm
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-700 cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
-
+          {!confirmReset ? (
             <button
               type="button"
-              onClick={() => setIsUnlocked(false)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+              onClick={() => setConfirmReset(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 cursor-pointer"
             >
-              <Lock className="w-3.5 h-3.5" />
-              Lock
+              <RotateCcw className="w-3.5 h-3.5" />
+              Factory Defaults
             </button>
-          </div>
+          ) : (
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-red-50 border border-red-300 rounded-lg text-xs">
+              <span className="font-semibold text-red-800">
+                Restore factory defaults &amp; save to cloud?
+              </span>
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => {
+                  setConfirmReset(false);
+                  void commitSaveToCloud(
+                    DEFAULT_CONFIG,
+                    'Factory defaults restored and saved to Firebase Cloud.'
+                  );
+                }}
+                className="px-2 py-0.5 rounded bg-red-600 text-white font-semibold cursor-pointer"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
         </div>
+
+        {/* Live Cloud Error Banner (never fails silently!) */}
+        {(saveError || cloudMeta.loadError) && (
+          <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800 flex items-start gap-2.5">
+            <CloudOff className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-bold">Firebase Cloud Sync Notice</div>
+              <p className="leading-relaxed">{saveError || cloudMeta.loadError}</p>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Default Parameter Values + PIN Management */}
+      {/* Default Parameter Values + Cloud Sync Status */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-4">
-          <h2 className="text-sm font-bold text-[#003366] pb-2 border-b border-slate-100">
-            Default Calculator Values
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <h2 className="text-sm font-bold text-[#003366]">
+              Default Calculator Values
+            </h2>
+            <span className="text-[11px] text-slate-500">
+              Loaded automatically for new sessions &amp; when clicking Reset
+            </span>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 text-xs">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Default PS [bar]</label>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Default PS [bar]
+              </label>
               <input
                 type="number"
                 step="0.5"
-                value={config.defaults.psBar}
+                value={draft.defaults.psBar}
                 onChange={(e) =>
-                  onUpdateConfig({
-                    ...config,
-                    defaults: { ...config.defaults, psBar: parseFloat(e.target.value) || 0 },
-                  })
+                  setDraft((prev) => ({
+                    ...prev,
+                    defaults: {
+                      ...prev.defaults,
+                      psBar: parseFloat(e.target.value) || 0,
+                    },
+                  }))
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Default Cu OD [mm]</label>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Default Cu OD [mm]
+              </label>
               <input
                 type="number"
                 step="0.01"
-                value={config.defaults.headerOdMm}
+                value={draft.defaults.headerOdMm}
                 onChange={(e) =>
-                  onUpdateConfig({
-                    ...config,
-                    defaults: { ...config.defaults, headerOdMm: parseFloat(e.target.value) || 0 },
-                  })
+                  setDraft((prev) => ({
+                    ...prev,
+                    defaults: {
+                      ...prev.defaults,
+                      headerOdMm: parseFloat(e.target.value) || 0,
+                    },
+                  }))
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Default Cu Wall [mm]</label>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Default Cu Wall [mm]
+              </label>
               <input
                 type="number"
                 step="0.1"
-                value={config.defaults.headerWallMm}
+                value={draft.defaults.headerWallMm}
                 onChange={(e) =>
-                  onUpdateConfig({
-                    ...config,
-                    defaults: { ...config.defaults, headerWallMm: parseFloat(e.target.value) || 0 },
-                  })
+                  setDraft((prev) => ({
+                    ...prev,
+                    defaults: {
+                      ...prev.defaults,
+                      headerWallMm: parseFloat(e.target.value) || 0,
+                    },
+                  }))
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Default Header Length [mm]</label>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Default Header Length [mm]
+              </label>
               <input
                 type="number"
                 step="50"
-                value={config.defaults.headerLengthMm}
+                value={draft.defaults.headerLengthMm}
                 onChange={(e) =>
-                  onUpdateConfig({
-                    ...config,
+                  setDraft((prev) => ({
+                    ...prev,
                     defaults: {
-                      ...config.defaults,
+                      ...prev.defaults,
                       headerLengthMm: parseFloat(e.target.value) || 0,
                     },
-                  })
+                  }))
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Default Material</label>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Default Material
+              </label>
               <select
-                value={config.defaults.headerMaterial}
+                value={draft.defaults.headerMaterial}
                 onChange={(e) =>
-                  onUpdateConfig({
-                    ...config,
+                  setDraft((prev) => ({
+                    ...prev,
                     defaults: {
-                      ...config.defaults,
+                      ...prev.defaults,
                       headerMaterial: e.target.value as HeaderMaterial,
                     },
-                  })
+                  }))
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
               >
@@ -415,17 +682,19 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Default Joint Type</label>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Default Joint Type
+              </label>
               <select
-                value={config.defaults.jointType}
+                value={draft.defaults.jointType}
                 onChange={(e) =>
-                  onUpdateConfig({
-                    ...config,
+                  setDraft((prev) => ({
+                    ...prev,
                     defaults: {
-                      ...config.defaults,
+                      ...prev.defaults,
                       jointType: e.target.value as JointType,
                     },
-                  })
+                  }))
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
               >
@@ -442,33 +711,38 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
                 type="number"
                 step="0.5"
                 min="1"
-                value={config.defaults.autoVolumeMultiplier}
+                value={draft.defaults.autoVolumeMultiplier}
                 onChange={(e) =>
-                  onUpdateConfig({
-                    ...config,
+                  setDraft((prev) => ({
+                    ...prev,
                     defaults: {
-                      ...config.defaults,
-                      autoVolumeMultiplier: Math.max(1, parseFloat(e.target.value) || 4.5),
+                      ...prev.defaults,
+                      autoVolumeMultiplier: Math.max(
+                        1,
+                        parseFloat(e.target.value) || 4.5
+                      ),
                     },
-                  })
+                  }))
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Default Application</label>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Default Application
+              </label>
               <select
-                value={config.defaults.applicationId}
+                value={draft.defaults.applicationId}
                 onChange={(e) =>
-                  onUpdateConfig({
-                    ...config,
-                    defaults: { ...config.defaults, applicationId: e.target.value },
-                  })
+                  setDraft((prev) => ({
+                    ...prev,
+                    defaults: { ...prev.defaults, applicationId: e.target.value },
+                  }))
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
               >
-                {config.applications.map((a) => (
+                {draft.applications.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.label}
                   </option>
@@ -477,18 +751,20 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Default Refrigerant</label>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Default Refrigerant
+              </label>
               <select
-                value={config.defaults.refrigerantId}
+                value={draft.defaults.refrigerantId}
                 onChange={(e) =>
-                  onUpdateConfig({
-                    ...config,
-                    defaults: { ...config.defaults, refrigerantId: e.target.value },
-                  })
+                  setDraft((prev) => ({
+                    ...prev,
+                    defaults: { ...prev.defaults, refrigerantId: e.target.value },
+                  }))
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
               >
-                {config.refrigerants.map((r) => (
+                {draft.refrigerants.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.label}
                   </option>
@@ -498,50 +774,65 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
           </div>
         </div>
 
-        {/* Update Admin PIN */}
-        <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-4">
+        {/* Cloud Sync & Security Summary Card */}
+        <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-3.5 text-xs">
           <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-            <KeyRound className="w-4 h-4 text-[#003366]" />
-            <h2 className="text-sm font-bold text-[#003366]">Change Admin PIN</h2>
+            <Cloud className="w-4 h-4 text-[#003366]" />
+            <h2 className="text-sm font-bold text-[#003366]">
+              Firebase Cloud Sync
+            </h2>
           </div>
 
-          <div className="space-y-3 text-xs">
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">New PIN</label>
-              <input
-                type="password"
-                value={newPin}
-                onChange={(e) => setNewPin(e.target.value)}
-                placeholder="Min. 4 characters"
-                className="w-full px-3 py-2 border border-slate-300 rounded-md"
-              />
+          <div className="space-y-2 text-slate-700">
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">Project ID</span>
+              <span className="font-mono font-semibold text-[#003366]">
+                {FIREBASE_PROJECT_ID}
+              </span>
             </div>
-            <button
-              type="button"
-              disabled={newPin.trim().length < 4}
-              onClick={() => {
-                onUpdateConfig({ ...config, adminPin: newPin.trim() });
-                setNewPin('');
-                onShowToast('Administrator PIN updated.');
-              }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#003366] text-white font-semibold hover:bg-[#0b3d70] disabled:opacity-40 cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5" />
-              Save New PIN
-            </button>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">Admin Account</span>
+              <span className="font-mono font-semibold text-slate-800 truncate">
+                {AUTHORIZED_ADMIN_EMAIL}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">Config Source</span>
+              <span className="font-mono font-semibold uppercase text-slate-800">
+                {cloudMeta.source}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">Last Cloud Save</span>
+              <span className="font-mono text-slate-700">
+                {lastSavedAt ? new Date(lastSavedAt).toLocaleString() : 'Not saved yet'}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed space-y-1">
+            <div className="font-bold text-slate-800">Shared Admin Session</div>
+            <p>
+              You stay signed in across <strong>Admin Settings</strong> and{' '}
+              <strong>Help Center Admin Studio</strong>. Any save here updates Firestore{' '}
+              <code className="font-mono">appConfig/main</code> for all devices and GitHub Pages visitors.
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Manage Applications & Refrigerants Lists */}
+      {/* Manage Applications & Refrigerants Lists (with Inline Editing) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Applications List */}
         <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-4">
           <h2 className="text-sm font-bold text-[#003366] pb-2 border-b border-slate-100">
-            Heat Exchanger Applications ({config.applications.length})
+            Heat Exchanger Applications ({draft.applications.length})
           </h2>
 
-          <form onSubmit={handleAddApplication} className="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+          <form
+            onSubmit={handleAddApplication}
+            className="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs"
+          >
             <input
               type="text"
               value={newAppLabel}
@@ -575,37 +866,113 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
           </form>
 
           <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg max-h-80 overflow-y-auto text-xs">
-            {config.applications.map((app) => (
-              <div
-                key={app.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-50"
-              >
-                <div className="min-w-0">
-                  <div className="font-semibold text-slate-800 truncate">{app.label}</div>
-                  <div className="text-[11px] text-slate-500 font-mono">
-                    {app.fluidState} · {app.pipingEligible ? 'B-04 Eligible' : 'Vessel Only'}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteApplication(app.id)}
-                  className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded cursor-pointer"
-                  aria-label={`Remove ${app.label}`}
+            {draft.applications.map((app) => {
+              const isEditing = editingAppId === app.id;
+              return (
+                <div
+                  key={app.id}
+                  className="px-3 py-2 hover:bg-slate-50"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+                  {isEditing ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={editAppLabel}
+                          onChange={(e) => setEditAppLabel(e.target.value)}
+                          className="flex-1 px-2 py-1 border border-slate-300 rounded bg-white"
+                        />
+                        <select
+                          value={editAppState}
+                          onChange={(e) =>
+                            setEditAppState(e.target.value as FluidState)
+                          }
+                          className="px-2 py-1 border border-slate-300 rounded bg-white"
+                        >
+                          <option value="GAS">GAS</option>
+                          <option value="LIQUID">LIQUID</option>
+                        </select>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={editAppPiping}
+                            onChange={(e) => setEditAppPiping(e.target.checked)}
+                            className="accent-[#003366]"
+                          />
+                          B-04 Piping Eligible
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleSaveAppEdit(app.id)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#003366] text-white font-semibold cursor-pointer"
+                          >
+                            <Check className="w-3 h-3" /> Apply
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingAppId(null)}
+                            className="p-1 text-slate-500 hover:text-slate-700 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-800 truncate">
+                          {app.label}
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-mono">
+                          {app.fluidState} ·{' '}
+                          {app.pipingEligible ? 'B-04 Eligible' : 'Vessel Only'}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingAppId(app.id);
+                            setEditAppLabel(app.label);
+                            setEditAppState(app.fluidState);
+                            setEditAppPiping(app.pipingEligible);
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-[#003366] hover:bg-blue-50 rounded cursor-pointer"
+                          aria-label={`Edit ${app.label}`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteApplication(app.id)}
+                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                          aria-label={`Remove ${app.label}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
         {/* Refrigerants List */}
         <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-4">
           <h2 className="text-sm font-bold text-[#003366] pb-2 border-b border-slate-100">
-            Refrigerants &amp; Fluids ({config.refrigerants.length})
+            Refrigerants &amp; Fluids ({draft.refrigerants.length})
           </h2>
 
-          <form onSubmit={handleAddRefrigerant} className="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+          <form
+            onSubmit={handleAddRefrigerant}
+            className="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs"
+          >
             <input
               type="text"
               value={newRefLabel}
@@ -615,7 +982,9 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
             />
             <select
               value={newRefGroup}
-              onChange={(e) => setNewRefGroup(Number(e.target.value) as FluidGroup)}
+              onChange={(e) =>
+                setNewRefGroup(Number(e.target.value) as FluidGroup)
+              }
               className="sm:col-span-3 px-2 py-2 border border-slate-300 rounded-md bg-white"
             >
               <option value={1}>Group 1</option>
@@ -637,27 +1006,87 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
           </form>
 
           <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg max-h-80 overflow-y-auto text-xs">
-            {config.refrigerants.map((ref) => (
-              <div
-                key={ref.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-50"
-              >
-                <div className="min-w-0">
-                  <div className="font-semibold text-slate-800 truncate">{ref.label}</div>
-                  <div className="text-[11px] text-slate-500 font-mono">
-                    PED Group {ref.group} · {ref.safetyClass}
-                  </div>
+            {draft.refrigerants.map((ref) => {
+              const isEditing = editingRefId === ref.id;
+              return (
+                <div key={ref.id} className="px-3 py-2 hover:bg-slate-50">
+                  {isEditing ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={editRefLabel}
+                        onChange={(e) => setEditRefLabel(e.target.value)}
+                        className="flex-1 min-w-[120px] px-2 py-1 border border-slate-300 rounded bg-white"
+                      />
+                      <select
+                        value={editRefGroup}
+                        onChange={(e) =>
+                          setEditRefGroup(Number(e.target.value) as FluidGroup)
+                        }
+                        className="px-2 py-1 border border-slate-300 rounded bg-white"
+                      >
+                        <option value={1}>Group 1</option>
+                        <option value={2}>Group 2</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={editRefClass}
+                        onChange={(e) => setEditRefClass(e.target.value)}
+                        className="w-16 px-2 py-1 border border-slate-300 rounded font-mono bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleSaveRefEdit(ref.id)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#003366] text-white font-semibold cursor-pointer"
+                      >
+                        <Check className="w-3 h-3" /> Apply
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingRefId(null)}
+                        className="p-1 text-slate-500 hover:text-slate-700 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-800 truncate">
+                          {ref.label}
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-mono">
+                          PED Group {ref.group} · {ref.safetyClass}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingRefId(ref.id);
+                            setEditRefLabel(ref.label);
+                            setEditRefGroup(ref.group);
+                            setEditRefClass(ref.safetyClass);
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-[#003366] hover:bg-blue-50 rounded cursor-pointer"
+                          aria-label={`Edit ${ref.label}`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRefrigerant(ref.id)}
+                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                          aria-label={`Remove ${ref.label}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteRefrigerant(ref.id)}
-                  className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded cursor-pointer"
-                  aria-label={`Remove ${ref.label}`}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

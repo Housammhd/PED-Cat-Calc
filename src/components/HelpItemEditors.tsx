@@ -1,6 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Cloud,
   Crosshair,
+  FileText,
+  Loader2,
   Plus,
   Save,
   Sparkles,
@@ -19,7 +22,17 @@ import {
   TrainingExample,
 } from '../data/helpContent';
 import { AppConfig, CalculatorInput, HeaderMaterial, JointType } from '../types/ped';
-import { CustomGifGuide } from '../types/helpAdmin';
+import {
+  CustomGifGuide,
+  HelpAttachment,
+  HelpAttachmentCategory,
+} from '../types/helpAdmin';
+import {
+  formatFileSize,
+  isVideoMimeOrUrl,
+  uploadHelpMediaFile,
+  useResolvedMediaUrl,
+} from '../utils/mediaStorage';
 import { calculatePedClassification } from '../utils/pedCalculator';
 
 /* ============================================================================
@@ -242,26 +255,32 @@ export const PictureEditorModal: React.FC<PictureEditorModalProps> = ({
   );
   const [cloneAll, setCloneAll] = useState(isNew);
   const [uploadError, setUploadError] = useState('');
+  const [uploadNotice, setUploadNotice] = useState('');
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { resolvedUrl: previewUrl } = useResolvedMediaUrl(imageSrc);
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2.2 * 1024 * 1024) {
-      setUploadError(
-        'File exceeds 2.2 MB browser storage limit. Compress the image or paste an image URL instead.'
-      );
-      return;
-    }
     setUploadError('');
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImageSrc(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    setUploadNotice('');
+    setUploadPct(2);
+    try {
+      const uploaded = await uploadHelpMediaFile(file, 'pictures', (pct) =>
+        setUploadPct(pct)
+      );
+      setImageSrc(uploaded.url);
+      setUploadNotice(
+        uploaded.fallbackNotice ||
+          `Uploaded "${uploaded.fileName}" (${formatFileSize(uploaded.sizeBytes)}) to Firebase Cloud.`
+      );
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploadPct(null);
+      e.target.value = '';
+    }
   };
 
   const handlePreviewClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -352,20 +371,36 @@ export const PictureEditorModal: React.FC<PictureEditorModalProps> = ({
                 />
                 <button
                   type="button"
+                  disabled={uploadPct !== null}
                   onClick={() => fileRef.current?.click()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#e6eef7] text-[#003366] font-semibold hover:bg-[#003366] hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#e6eef7] text-[#003366] font-semibold hover:bg-[#003366] hover:text-white disabled:opacity-50 transition-colors cursor-pointer"
                 >
-                  <Upload className="w-3 h-3" />
-                  Upload Image / GIF
+                  {uploadPct !== null ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Upload className="w-3 h-3" />
+                  )}
+                  {uploadPct !== null
+                    ? `Uploading ${uploadPct}%…`
+                    : 'Upload Big Image / GIF'}
                 </button>
               </div>
+
+              {uploadPct !== null && (
+                <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#003366] transition-all duration-200"
+                    style={{ width: `${uploadPct}%` }}
+                  />
+                </div>
+              )}
 
               <div
                 onClick={handlePreviewClick}
                 className="relative w-full aspect-video bg-slate-100 border-2 border-dashed border-[#003366]/40 rounded-lg overflow-hidden cursor-crosshair select-none"
               >
                 <img
-                  src={imageSrc}
+                  src={previewUrl || imageSrc}
                   alt="Preview"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
@@ -390,6 +425,12 @@ export const PictureEditorModal: React.FC<PictureEditorModalProps> = ({
                 ))}
               </div>
 
+              {uploadNotice && (
+                <p className="text-emerald-700 font-medium flex items-center gap-1.5">
+                  <Cloud className="w-3.5 h-3.5 shrink-0" />
+                  {uploadNotice}
+                </p>
+              )}
               {uploadError && <p className="text-red-600 font-medium">{uploadError}</p>}
 
               <div>
@@ -762,44 +803,80 @@ export const CustomGifEditorModal: React.FC<CustomGifEditorModalProps> = ({
   const isNew = !initial;
   const [title, setTitle] = useState(initial?.title ?? '');
   const [subtitle, setSubtitle] = useState(initial?.subtitle ?? '');
-  const [badge, setBadge] = useState(initial?.badge ?? 'Custom GIF');
+  const [badge, setBadge] = useState(initial?.badge ?? 'Custom Media');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [mediaUrl, setMediaUrl] = useState(initial?.mediaUrl ?? '');
+  const [mediaType, setMediaType] = useState<'image' | 'video'>(
+    initial?.mediaType ??
+      (isVideoMimeOrUrl(initial?.mediaUrl ?? '', initial?.mimeType) ? 'video' : 'image')
+  );
+  const [mimeType, setMimeType] = useState(initial?.mimeType ?? '');
+  const [fileName, setFileName] = useState(initial?.fileName ?? '');
+  const [sizeBytes, setSizeBytes] = useState<number | undefined>(initial?.sizeBytes);
+  const [storageMode, setStorageMode] = useState<
+    'firebase-storage' | 'firestore-chunked' | 'external'
+  >(initial?.storageMode ?? 'external');
   const [cloneAll, setCloneAll] = useState(isNew);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { resolvedUrl: previewUrl } = useResolvedMediaUrl(mediaUrl);
 
-  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2.5 * 1024 * 1024) {
-      setError('GIF/Image exceeds 2.5 MB browser storage limit. Use an external GIF URL instead.');
-      return;
-    }
     setError('');
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setMediaUrl(reader.result);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    setNotice('');
+    setUploadPct(2);
+    try {
+      const uploaded = await uploadHelpMediaFile(file, 'gifs', (pct) =>
+        setUploadPct(pct)
+      );
+      setMediaUrl(uploaded.url);
+      setMimeType(uploaded.mimeType);
+      setFileName(uploaded.fileName);
+      setSizeBytes(uploaded.sizeBytes);
+      setStorageMode(uploaded.storageMode);
+      const video = isVideoMimeOrUrl(uploaded.url, uploaded.mimeType);
+      setMediaType(video ? 'video' : 'image');
+      if (!title.trim()) {
+        setTitle(file.name.replace(/\.[^.]+$/, ''));
+      }
+      setNotice(
+        uploaded.fallbackNotice ||
+          `Uploaded "${uploaded.fileName}" (${formatFileSize(uploaded.sizeBytes)}) to Firebase Cloud.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploadPct(null);
+      e.target.value = '';
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !mediaUrl.trim()) {
-      setError('Title and GIF/image file or URL are required.');
+      setError('Title and GIF / video file or URL are required.');
       return;
     }
+    const inferredVideo =
+      mediaType === 'video' || isVideoMimeOrUrl(mediaUrl.trim(), mimeType);
     onSave(
       {
         id: initial?.id ?? `gif-${Date.now()}`,
         kind: 'custom-gif',
         title: title.trim(),
         subtitle: subtitle.trim(),
-        badge: badge.trim() || 'GIF',
+        badge: badge.trim() || (inferredVideo ? 'Video' : 'GIF'),
         description: description.trim(),
         mediaUrl: mediaUrl.trim(),
+        mediaType: inferredVideo ? 'video' : 'image',
+        mimeType: mimeType || undefined,
+        fileName: fileName || undefined,
+        sizeBytes,
+        storageMode,
         hidden: initial?.hidden ?? false,
       },
       isNew && cloneAll
@@ -819,7 +896,9 @@ export const CustomGifEditorModal: React.FC<CustomGifEditorModalProps> = ({
       >
         <div className="bg-[#003366] text-white px-5 py-3.5 flex items-center justify-between">
           <h3 className="text-sm font-bold">
-            {isNew ? 'Upload / Add Custom Animated GIF Guide' : 'Edit Custom GIF Guide'}
+            {isNew
+              ? 'Upload Large GIF, Video, or Animation Guide'
+              : 'Edit Custom Media / GIF Guide'}
           </h3>
           <button
             type="button"
@@ -833,7 +912,7 @@ export const CustomGifEditorModal: React.FC<CustomGifEditorModalProps> = ({
         <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-3 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block font-semibold text-slate-700 mb-1">GIF Title *</label>
+              <label className="block font-semibold text-slate-700 mb-1">Guide Title *</label>
               <input
                 type="text"
                 value={title}
@@ -864,44 +943,81 @@ export const CustomGifEditorModal: React.FC<CustomGifEditorModalProps> = ({
             />
           </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
               <label className="font-semibold text-slate-700">
-                Upload GIF / WebP File or Paste URL *
+                Upload GIF / WebP / MP4 / WebM (up to 100 MB) or Paste URL *
               </label>
               <input
                 ref={fileRef}
                 type="file"
-                accept="image/gif,image/webp,image/png,image/jpeg"
+                accept="image/gif,image/webp,image/png,image/jpeg,video/mp4,video/webm"
                 onChange={handleUpload}
                 className="hidden"
               />
               <button
                 type="button"
+                disabled={uploadPct !== null}
                 onClick={() => fileRef.current?.click()}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#e6eef7] text-[#003366] font-semibold hover:bg-[#003366] hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#e6eef7] text-[#003366] font-semibold hover:bg-[#003366] hover:text-white disabled:opacity-50 cursor-pointer"
               >
-                <Upload className="w-3 h-3" /> Choose GIF File
+                {uploadPct !== null ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Upload className="w-3 h-3" />
+                )}
+                {uploadPct !== null ? `Uploading ${uploadPct}%…` : 'Upload Media File'}
               </button>
             </div>
+
+            {uploadPct !== null && (
+              <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#003366] transition-all duration-200"
+                  style={{ width: `${uploadPct}%` }}
+                />
+              </div>
+            )}
+
             <input
               type="text"
               value={mediaUrl}
-              onChange={(e) => setMediaUrl(e.target.value)}
-              placeholder="Paste GIF URL or upload from computer..."
+              onChange={(e) => {
+                setMediaUrl(e.target.value);
+                setStorageMode('external');
+                setMediaType(isVideoMimeOrUrl(e.target.value) ? 'video' : 'image');
+              }}
+              placeholder="Paste media URL or upload large file above..."
               className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-[11px]"
               required
             />
           </div>
 
-          {mediaUrl && (
-            <div className="rounded-lg border border-slate-200 overflow-hidden bg-slate-50 max-h-48 flex items-center justify-center">
-              <img
-                src={mediaUrl}
-                alt="GIF preview"
-                referrerPolicy="no-referrer"
-                className="max-h-48 object-contain"
-              />
+          {notice && (
+            <p className="text-emerald-700 font-medium flex items-center gap-1.5">
+              <Cloud className="w-3.5 h-3.5 shrink-0" />
+              {notice}
+            </p>
+          )}
+
+          {(previewUrl || mediaUrl) && (
+            <div className="rounded-lg border border-slate-200 overflow-hidden bg-slate-50 max-h-52 flex items-center justify-center">
+              {mediaType === 'video' ? (
+                <video
+                  src={previewUrl || mediaUrl}
+                  controls
+                  muted
+                  playsInline
+                  className="max-h-52 w-full bg-slate-950"
+                />
+              ) : (
+                <img
+                  src={previewUrl || mediaUrl}
+                  alt="Media preview"
+                  referrerPolicy="no-referrer"
+                  className="max-h-52 object-contain"
+                />
+              )}
             </div>
           )}
 
@@ -925,7 +1041,7 @@ export const CustomGifEditorModal: React.FC<CustomGifEditorModalProps> = ({
                 onChange={(e) => setCloneAll(e.target.checked)}
                 className="accent-[#003366]"
               />
-              <span>Also add this custom GIF guide into all 4 languages (EN, IT, PL, CS).</span>
+              <span>Also add this media guide into all 4 languages (EN, IT, PL, CS).</span>
             </label>
           )}
 
@@ -939,10 +1055,11 @@ export const CustomGifEditorModal: React.FC<CustomGifEditorModalProps> = ({
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#003366] text-white font-semibold hover:bg-[#0b3d70] cursor-pointer"
+              disabled={uploadPct !== null}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#003366] text-white font-semibold hover:bg-[#0b3d70] disabled:opacity-50 cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
-              Save GIF Guide
+              Save Media Guide
             </button>
           </div>
         </form>
@@ -1344,3 +1461,281 @@ export const ExampleEditorModal: React.FC<ExampleEditorModalProps> = ({
     </div>
   );
 };
+
+/* ============================================================================
+ * 5. LARGE FILE / DOCUMENT ATTACHMENT EDITOR MODAL (PDF, Video, CAD, Images)
+ * ========================================================================== */
+interface AttachmentEditorModalProps {
+  initial: HelpAttachment | null;
+  onSave: (attachment: HelpAttachment, cloneToAllLanguages: boolean) => void;
+  onClose: () => void;
+}
+
+export const AttachmentEditorModal: React.FC<AttachmentEditorModalProps> = ({
+  initial,
+  onSave,
+  onClose,
+}) => {
+  const isNew = !initial;
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [category, setCategory] = useState<HelpAttachmentCategory>(
+    initial?.category ?? 'standard'
+  );
+  const [mediaUrl, setMediaUrl] = useState(initial?.mediaUrl ?? '');
+  const [fileName, setFileName] = useState(initial?.fileName ?? '');
+  const [mimeType, setMimeType] = useState(initial?.mimeType ?? 'application/pdf');
+  const [sizeBytes, setSizeBytes] = useState<number>(initial?.sizeBytes ?? 0);
+  const [storageMode, setStorageMode] = useState<
+    'firebase-storage' | 'firestore-chunked' | 'external'
+  >(initial?.storageMode ?? 'external');
+  const [cloneAll, setCloneAll] = useState(isNew);
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError('');
+    setNotice('');
+    setUploadPct(2);
+    try {
+      const uploaded = await uploadHelpMediaFile(file, 'attachments', (pct) =>
+        setUploadPct(pct)
+      );
+      setMediaUrl(uploaded.url);
+      setFileName(uploaded.fileName);
+      setMimeType(uploaded.mimeType);
+      setSizeBytes(uploaded.sizeBytes);
+      setStorageMode(uploaded.storageMode);
+      if (!title.trim()) {
+        setTitle(file.name.replace(/\.[^.]+$/, ''));
+      }
+      if (uploaded.mimeType.startsWith('video/')) {
+        setCategory('video');
+      } else if (uploaded.mimeType.startsWith('image/')) {
+        setCategory('drawing');
+      }
+      setNotice(
+        uploaded.fallbackNotice ||
+          `Uploaded "${uploaded.fileName}" (${formatFileSize(uploaded.sizeBytes)}) to Firebase Cloud.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'File upload failed.');
+    } finally {
+      setUploadPct(null);
+      e.target.value = '';
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !mediaUrl.trim()) {
+      setError('Title and uploaded file or external URL are required.');
+      return;
+    }
+    onSave(
+      {
+        id: initial?.id ?? `att-${Date.now()}`,
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        fileName: fileName.trim() || title.trim(),
+        mimeType: mimeType || 'application/octet-stream',
+        sizeBytes,
+        mediaUrl: mediaUrl.trim(),
+        storageMode,
+        uploadedAt: initial?.uploadedAt ?? new Date().toISOString(),
+      },
+      isNew && cloneAll
+    );
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/65 p-4"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="bg-[#003366] text-white px-5 py-3.5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <FileText className="w-4 h-4 text-blue-200" />
+            <h3 className="text-sm font-bold">
+              {isNew
+                ? 'Upload Large Document / Media File (up to 100 MB)'
+                : 'Edit Document / Media Attachment'}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 text-blue-200 hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-3.5 text-xs">
+          <div className="p-3.5 rounded-lg border-2 border-dashed border-[#003366]/30 bg-[#f2f6fb] space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-bold text-[#003366]">
+                  Upload PDF, Standard Extract, Training Video, Drawing, or Office File
+                </div>
+                <div className="text-[11px] text-slate-600 mt-0.5">
+                  Up to 100 MB via Firebase Cloud Storage (automatic 15 MB chunked Firestore fallback).
+                </div>
+              </div>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".pdf,image/*,video/mp4,video/webm,.txt,.docx,.xlsx,.pptx"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={uploadPct !== null}
+                onClick={() => fileRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#003366] text-white font-semibold hover:bg-[#0b3d70] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                {uploadPct !== null ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
+                {uploadPct !== null ? `Uploading ${uploadPct}%…` : 'Choose Large File'}
+              </button>
+            </div>
+
+            {uploadPct !== null && (
+              <div className="w-full h-2 bg-white rounded-full overflow-hidden border border-[#003366]/20">
+                <div
+                  className="h-full bg-[#003366] transition-all duration-200"
+                  style={{ width: `${uploadPct}%` }}
+                />
+              </div>
+            )}
+
+            {fileName && (
+              <div className="text-[11px] font-mono text-slate-700 bg-white px-2.5 py-1.5 rounded border border-slate-200 flex items-center justify-between gap-2">
+                <span className="truncate">{fileName}</span>
+                {sizeBytes > 0 && (
+                  <span className="font-semibold text-[#003366] shrink-0">
+                    {formatFileSize(sizeBytes)}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {notice && (
+            <p className="text-emerald-700 font-medium flex items-center gap-1.5">
+              <Cloud className="w-3.5 h-3.5 shrink-0" />
+              {notice}
+            </p>
+          )}
+          {error && <p className="text-red-600 font-medium">{error}</p>}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block font-semibold text-slate-700 mb-1">
+                Document Title *
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. EN 14276-1 Annex J Pipe Dimensions PDF"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                required
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Category</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as HelpAttachmentCategory)}
+                className="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white text-sm"
+              >
+                <option value="standard">PED / EN Standard</option>
+                <option value="manual">Engineering Manual</option>
+                <option value="drawing">Drawing / Photo</option>
+                <option value="video">Training Video</option>
+                <option value="other">Other Document</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">
+              File URL (auto-filled after upload, or paste hosted link) *
+            </label>
+            <input
+              type="text"
+              value={mediaUrl}
+              onChange={(e) => {
+                setMediaUrl(e.target.value);
+                setStorageMode('external');
+              }}
+              placeholder="https://... or upload file above"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-[11px]"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Description</label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Explain what engineers will find inside this document or video..."
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+            />
+          </div>
+
+          {isNew && (
+            <label className="flex items-center gap-2 p-2.5 rounded-lg bg-[#f2f6fb] border border-[#003366]/15 text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={cloneAll}
+                onChange={(e) => setCloneAll(e.target.checked)}
+                className="accent-[#003366]"
+              />
+              <span>
+                Also make this file available across all 4 languages (EN, IT, PL, CS).
+              </span>
+            </label>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={uploadPct !== null}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#003366] text-white font-semibold hover:bg-[#0b3d70] disabled:opacity-50 cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              Save Attachment
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+

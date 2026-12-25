@@ -1,0 +1,146 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthorizedAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'housamm81@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidLang(lang) {
+      return lang in ['en', 'it', 'pl', 'cs'];
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    // ===============================================================
+    // 1. Admin Settings Configuration (Public Read, Admin-Only Write)
+    // ===============================================================
+    match /appConfig/{docId} {
+      allow get: if docId == 'main';
+      allow list: if false;
+      allow create, update: if isAuthorizedAdmin()
+        && docId == 'main'
+        && request.resource.data.keys().hasOnly([
+          'applications',
+          'refrigerants',
+          'defaults',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && request.resource.data.applications is list
+        && request.resource.data.applications.size() <= 200
+        && request.resource.data.refrigerants is list
+        && request.resource.data.refrigerants.size() <= 300
+        && request.resource.data.defaults is map
+        && isNonEmptyString(request.resource.data.updatedAt, 64)
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if isAuthorizedAdmin() && docId == 'main';
+    }
+
+    // ===============================================================
+    // 2. Localized Help Center Bundles (Public Read, Admin-Only Write)
+    // ===============================================================
+    match /helpBundles/{lang} {
+      allow get, list: if isValidLang(lang);
+      allow create, update: if isAuthorizedAdmin()
+        && isValidLang(lang)
+        && request.resource.data.keys().hasOnly([
+          'lang',
+          'bundle',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && request.resource.data.lang == lang
+        && request.resource.data.bundle is map
+        && isNonEmptyString(request.resource.data.updatedAt, 64)
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if isAuthorizedAdmin() && isValidLang(lang);
+    }
+
+    // ===============================================================
+    // 3. Chunked Media Fallback (Public Read, Admin-Only Write)
+    // ===============================================================
+    match /helpMedia/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if isAuthorizedAdmin();
+      allow create, update: if isAuthorizedAdmin()
+        && isValidId(mediaId)
+        && request.resource.data.keys().hasOnly([
+          'fileName',
+          'mimeType',
+          'sizeBytes',
+          'chunkCount',
+          'uploadedAt',
+          'uploadedBy'
+        ])
+        && isNonEmptyString(request.resource.data.fileName, 255)
+        && isNonEmptyString(request.resource.data.mimeType, 128)
+        && request.resource.data.sizeBytes is number
+        && request.resource.data.sizeBytes > 0
+        && request.resource.data.sizeBytes <= 20971520
+        && request.resource.data.chunkCount is int
+        && request.resource.data.chunkCount >= 1
+        && request.resource.data.chunkCount <= 60
+        && isNonEmptyString(request.resource.data.uploadedAt, 64)
+        && request.resource.data.uploadedBy == request.auth.token.email;
+      allow delete: if isAuthorizedAdmin() && isValidId(mediaId);
+
+      match /chunks/{chunkIndex} {
+        allow get, list: if isValidId(mediaId);
+        allow create, update: if isAuthorizedAdmin()
+          && isValidId(mediaId)
+          && request.resource.data.keys().hasOnly(['index', 'data'])
+          && request.resource.data.index is int
+          && request.resource.data.index >= 0
+          && request.resource.data.index < 60
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 750000;
+        allow delete: if isAuthorizedAdmin() && isValidId(mediaId);
+      }
+    }
+
+    // ===============================================================
+    // 4. Admin Audit Logs (Admin-Only Read & Write)
+    // ===============================================================
+    match /helpAuditLogs/{entryId} {
+      allow get, list: if isAuthorizedAdmin();
+      allow create: if isAuthorizedAdmin()
+        && isValidId(entryId)
+        && request.resource.data.keys().hasOnly([
+          'id',
+          'timestamp',
+          'lang',
+          'section',
+          'action',
+          'summary',
+          'actorEmail'
+        ])
+        && request.resource.data.id == entryId
+        && isNonEmptyString(request.resource.data.timestamp, 64)
+        && isNonEmptyString(request.resource.data.lang, 16)
+        && isNonEmptyString(request.resource.data.section, 64)
+        && isNonEmptyString(request.resource.data.action, 32)
+        && isNonEmptyString(request.resource.data.summary, 400)
+        && request.resource.data.actorEmail == request.auth.token.email;
+      allow update, delete: if isAuthorizedAdmin();
+    }
+
+    // ===============================================================
+    // Default Deny Everything Else
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

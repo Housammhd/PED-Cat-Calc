@@ -5,6 +5,7 @@ import {
   Gauge,
   HelpCircle,
   Printer,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { AdminSettingsView } from './components/AdminSettingsView';
@@ -13,6 +14,7 @@ import { HelpCenterModal } from './components/HelpCenterModal';
 import { PrintReportSheet } from './components/PrintReportSheet';
 import { ReferenceTablesView, RefSubTab } from './components/ReferenceTablesView';
 import { SavedHistoryView } from './components/SavedHistoryView';
+import { useFirebaseAuth } from './contexts/FirebaseAuthContext';
 import {
   CATEGORY_META,
   DEFAULT_CONFIG,
@@ -26,6 +28,11 @@ import {
   CalculatorInput,
   SavedCalculation,
 } from './types/ped';
+import {
+  CloudSaveResult,
+  loadCloudAppConfig,
+  saveCloudAppConfig,
+} from './utils/cloudSync';
 import {
   buildPlainTextReport,
   calculatePedClassification,
@@ -77,12 +84,23 @@ function loadStoredHistory(): SavedCalculation[] {
 }
 
 export default function App() {
+  const { isAdmin } = useFirebaseAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('calculator');
   const [refSubTab, setRefSubTab] = useState<RefSubTab>('flowchart');
   const [config, setConfig] = useState<AppConfig>(() => loadStoredConfig());
+  const [configCloudMeta, setConfigCloudMeta] = useState<{
+    source: 'cloud' | 'local' | 'default';
+    updatedAt?: string;
+    updatedBy?: string;
+    loadError?: string;
+  }>({
+    source: 'local',
+  });
   const [input, setInput] = useState<CalculatorInput>(() =>
     createDefaultInput(loadStoredConfig())
   );
+  const userEditedInputRef = useRef(false);
+
   const [history, setHistory] = useState<SavedCalculation[]>(() =>
     loadStoredHistory()
   );
@@ -107,6 +125,33 @@ export default function App() {
 
   const toastTimerRef = useRef<number | null>(null);
 
+  // Hydrate Admin Settings from Firebase Cloud Firestore on startup
+  useEffect(() => {
+    let active = true;
+    void loadCloudAppConfig().then((res) => {
+      if (!active) return;
+      if (res.data) {
+        setConfig(res.data);
+        setConfigCloudMeta({
+          source: 'cloud',
+          updatedAt: res.updatedAt,
+          updatedBy: res.updatedBy,
+        });
+        if (!userEditedInputRef.current) {
+          setInput(createDefaultInput(res.data));
+        }
+      } else {
+        setConfigCloudMeta({
+          source: res.source,
+          loadError: res.error,
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem('ped_calc_help_lang_v1', helpLang);
@@ -115,15 +160,7 @@ export default function App() {
     }
   }, [helpLang]);
 
-  // Persist config & history in localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(config));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [config]);
-
+  // Persist history in localStorage
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history));
@@ -148,7 +185,37 @@ export default function App() {
     );
   };
 
+  const handleSaveConfigToCloud = async (
+    nextConfig: AppConfig
+  ): Promise<CloudSaveResult> => {
+    const res = await saveCloudAppConfig(nextConfig);
+    if (res.ok) {
+      setConfig(nextConfig);
+      setConfigCloudMeta({
+        source: 'cloud',
+        updatedAt: res.updatedAt,
+        updatedBy: 'housamm81@gmail.com',
+      });
+    }
+    return res;
+  };
+
+  const handleApplyDefaultsToCalculator = (nextConfig: AppConfig) => {
+    setConfig(nextConfig);
+    const fresh = createDefaultInput(nextConfig);
+    const nextRes = calculatePedClassification(fresh, nextConfig);
+    userEditedInputRef.current = true;
+    setInput(fresh);
+    setActiveTab('calculator');
+    setChangeNote(
+      `Applied Admin default parameters to calculator → ${CATEGORY_META[nextRes.finalCategory].label} (${nextRes.equipmentType}, Annex II Table ${nextRes.activeTableId}).`
+    );
+    triggerHighlight();
+    showToast('Applied Admin default parameters to the live Calculator.');
+  };
+
   const handleUpdateInput = (patch: Partial<CalculatorInput>) => {
+    userEditedInputRef.current = true;
     setInput((prev) => {
       const next: CalculatorInput = { ...prev, ...patch };
       const prevRes = calculatePedClassification(prev, config);
@@ -322,7 +389,12 @@ export default function App() {
                       : 'text-blue-200 hover:text-white'
                   }`}
                 >
-                  {tab.label}
+                  <span className="inline-flex items-center gap-1.5">
+                    {tab.id === 'admin' && isAdmin && (
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    )}
+                    {tab.label}
+                  </span>
                   {active && (
                     <span className="absolute bottom-0 left-0 right-0 h-[3px] bg-white rounded-t" />
                   )}
@@ -442,7 +514,9 @@ export default function App() {
         {activeTab === 'admin' && (
           <AdminSettingsView
             config={config}
-            onUpdateConfig={setConfig}
+            cloudMeta={configCloudMeta}
+            onSaveConfigToCloud={handleSaveConfigToCloud}
+            onApplyDefaultsToCalculator={handleApplyDefaultsToCalculator}
             onShowToast={(msg) => showToast(msg)}
           />
         )}

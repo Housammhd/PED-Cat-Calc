@@ -26,10 +26,30 @@ function normalizeHelpImageSrc(src: string): string {
 
 export function createDefaultHelpStore(): EditableHelpStore {
   return {
-    en: { ...structuredClone(HELP_CONTENT.en), hiddenAnimationIds: [], customGifs: [] },
-    it: { ...structuredClone(HELP_CONTENT.it), hiddenAnimationIds: [], customGifs: [] },
-    pl: { ...structuredClone(HELP_CONTENT.pl), hiddenAnimationIds: [], customGifs: [] },
-    cs: { ...structuredClone(HELP_CONTENT.cs), hiddenAnimationIds: [], customGifs: [] },
+    en: {
+      ...structuredClone(HELP_CONTENT.en),
+      hiddenAnimationIds: [],
+      customGifs: [],
+      attachments: [],
+    },
+    it: {
+      ...structuredClone(HELP_CONTENT.it),
+      hiddenAnimationIds: [],
+      customGifs: [],
+      attachments: [],
+    },
+    pl: {
+      ...structuredClone(HELP_CONTENT.pl),
+      hiddenAnimationIds: [],
+      customGifs: [],
+      attachments: [],
+    },
+    cs: {
+      ...structuredClone(HELP_CONTENT.cs),
+      hiddenAnimationIds: [],
+      customGifs: [],
+      attachments: [],
+    },
   };
 }
 
@@ -69,6 +89,9 @@ export function loadStoredHelpStore(): EditableHelpStore {
           customGifs: Array.isArray(parsed[lang]?.customGifs)
             ? parsed[lang]!.customGifs
             : [],
+          attachments: Array.isArray(parsed[lang]?.attachments)
+            ? parsed[lang]!.attachments
+            : [],
         };
       }
     }
@@ -80,7 +103,13 @@ export function loadStoredHelpStore(): EditableHelpStore {
 
 export function saveHelpStore(store: EditableHelpStore): boolean {
   try {
-    localStorage.setItem(HELP_ADMIN_STORAGE_KEYS.CONTENT, JSON.stringify(store));
+    const serialized = JSON.stringify(store);
+    // Avoid filling the 5 MB localStorage quota if legacy base64 strings exist;
+    // Firebase Cloud Firestore + Storage + IndexedDB handle large files.
+    if (serialized.length > 2_000_000) {
+      return true;
+    }
+    localStorage.setItem(HELP_ADMIN_STORAGE_KEYS.CONTENT, serialized);
     return true;
   } catch {
     return false;

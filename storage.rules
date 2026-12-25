@@ -1,0 +1,37 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAuthorizedAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'housamm81@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAllowedMediaType() {
+      return request.resource.contentType.matches('image/.*')
+        || request.resource.contentType.matches('video/.*')
+        || request.resource.contentType == 'application/pdf'
+        || request.resource.contentType == 'text/plain'
+        || request.resource.contentType == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        || request.resource.contentType == 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        || request.resource.contentType == 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+    }
+
+    // Public read for Help Center images, GIFs, videos, and PDFs;
+    // Admin-only uploads up to 100 MB per file.
+    match /help-media/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthorizedAdmin()
+        && request.resource != null
+        && request.resource.size <= 100 * 1024 * 1024
+        && isAllowedMediaType();
+      allow delete: if isAuthorizedAdmin();
+    }
+
+    // Default deny everything else
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

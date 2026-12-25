@@ -9,13 +9,39 @@ export interface CustomGifGuide {
   subtitle: string;
   badge: string;
   description: string;
-  mediaUrl: string; // Uploaded data URL (GIF/WebP/PNG/JPG) or external URL
+  mediaUrl: string; // Firebase Storage HTTPS URL, firestore-media://<id>, or external URL
+  mediaType?: 'image' | 'video';
+  mimeType?: string;
+  fileName?: string;
+  sizeBytes?: number;
+  storageMode?: 'firebase-storage' | 'firestore-chunked' | 'external';
   hidden?: boolean;
+}
+
+export type HelpAttachmentCategory =
+  | 'standard'
+  | 'manual'
+  | 'video'
+  | 'drawing'
+  | 'other';
+
+export interface HelpAttachment {
+  id: string;
+  title: string;
+  description: string;
+  category: HelpAttachmentCategory;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  mediaUrl: string;
+  storageMode?: 'firebase-storage' | 'firestore-chunked' | 'external';
+  uploadedAt: string;
 }
 
 export interface EditableHelpBundle extends HelpBundle {
   hiddenAnimationIds?: string[];
   customGifs?: CustomGifGuide[];
+  attachments?: HelpAttachment[];
 }
 
 export type EditableHelpStore = Record<HelpLang, EditableHelpBundle>;
@@ -42,7 +68,8 @@ export interface HelpRecommendation {
     | 'add-example-for-ref'
     | 'open-glossary'
     | 'open-pictures'
-    | 'open-animations';
+    | 'open-animations'
+    | 'open-attachments';
   targetLang?: HelpLang;
   payload?: string;
 }

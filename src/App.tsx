@@ -11,7 +11,7 @@ import { AdminSettingsView } from './components/AdminSettingsView';
 import { CalculatorWorkspace } from './components/CalculatorWorkspace';
 import { HelpCenterModal } from './components/HelpCenterModal';
 import { PrintReportSheet } from './components/PrintReportSheet';
-import { ReferenceTablesView } from './components/ReferenceTablesView';
+import { ReferenceTablesView, RefSubTab } from './components/ReferenceTablesView';
 import { SavedHistoryView } from './components/SavedHistoryView';
 import {
   CATEGORY_META,
@@ -78,6 +78,7 @@ function loadStoredHistory(): SavedCalculation[] {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('calculator');
+  const [refSubTab, setRefSubTab] = useState<RefSubTab>('flowchart');
   const [config, setConfig] = useState<AppConfig>(() => loadStoredConfig());
   const [input, setInput] = useState<CalculatorInput>(() =>
     createDefaultInput(loadStoredConfig())
@@ -398,6 +399,10 @@ export default function App() {
             onSubmitWithoutSave={handleSubmitWithoutSave}
             onPrintPdf={handlePrintPdf}
             onSendEmail={handleSendEmail}
+            onOpenDecisionTree={() => {
+              setRefSubTab('flowchart');
+              setActiveTab('reference');
+            }}
           />
         )}
 
@@ -421,7 +426,16 @@ export default function App() {
           <ReferenceTablesView
             currentInput={input}
             currentResult={result}
+            config={config}
+            initialSubTab={refSubTab}
             onApplyAnnexJDn={handleApplyAnnexJFromRef}
+            onApplyToCalculator={(patch) => {
+              handleUpdateInput(patch);
+              setActiveTab('calculator');
+              triggerHighlight();
+              showToast('Applied scenario parameters from PED Decision Tree to calculator.');
+            }}
+            onGoToCalculator={() => setActiveTab('calculator')}
           />
         )}
 

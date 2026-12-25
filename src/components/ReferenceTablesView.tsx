@@ -1,22 +1,35 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, BookOpen } from 'lucide-react';
 import { ANNEX_J_TABLE } from '../data/defaults';
-import { CalculationResult, CalculatorInput } from '../types/ped';
+import { AppConfig, CalculationResult, CalculatorInput } from '../types/ped';
+import { PedDecisionFlowchart } from './PedDecisionFlowchart';
+
+export type RefSubTab = 'flowchart' | 'annex-j' | 'en378-b' | 'en14276-2' | 'conformity';
 
 interface ReferenceTablesViewProps {
   currentInput: CalculatorInput;
   currentResult: CalculationResult;
+  config: AppConfig;
+  initialSubTab?: RefSubTab;
   onApplyAnnexJDn: (dn: number, approxId: number) => void;
+  onApplyToCalculator: (patch: Partial<CalculatorInput>) => void;
+  onGoToCalculator: () => void;
 }
-
-type RefSubTab = 'annex-j' | 'en378-b' | 'en14276-2' | 'conformity';
 
 export const ReferenceTablesView: React.FC<ReferenceTablesViewProps> = ({
   currentInput,
   currentResult,
+  config,
+  initialSubTab = 'flowchart',
   onApplyAnnexJDn,
+  onApplyToCalculator,
+  onGoToCalculator,
 }) => {
-  const [subTab, setSubTab] = useState<RefSubTab>('annex-j');
+  const [subTab, setSubTab] = useState<RefSubTab>(initialSubTab);
+
+  useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab]);
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-5">
@@ -33,6 +46,7 @@ export const ReferenceTablesView: React.FC<ReferenceTablesViewProps> = ({
         <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg">
           {(
             [
+              { id: 'flowchart', label: 'PED Decision Tree' },
               { id: 'annex-j', label: 'EN 14276-1 Annex J' },
               { id: 'en378-b', label: 'EN 378-2 Tables B.1 / B.2' },
               { id: 'en14276-2', label: 'EN 14276-2 Table 2' },
@@ -54,6 +68,17 @@ export const ReferenceTablesView: React.FC<ReferenceTablesViewProps> = ({
           ))}
         </div>
       </div>
+
+      {/* 0. Interactive PED 2014/68/EU Classification Decision Tree Flowchart */}
+      {subTab === 'flowchart' && (
+        <PedDecisionFlowchart
+          currentInput={currentInput}
+          currentResult={currentResult}
+          config={config}
+          onApplyToCalculator={onApplyToCalculator}
+          onGoToCalculator={onGoToCalculator}
+        />
+      )}
 
       {/* 1. EN 14276-1 Annex J Table J.1 */}
       {subTab === 'annex-j' && (

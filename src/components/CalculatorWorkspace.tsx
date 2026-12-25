@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  GitBranch,
   Info,
   Mail,
   Printer,
@@ -39,6 +40,7 @@ interface CalculatorWorkspaceProps {
   onSubmitWithoutSave: () => void;
   onPrintPdf: () => void;
   onSendEmail: (recipientEmail: string) => void;
+  onOpenDecisionTree?: () => void;
 }
 
 interface ExclusiveCheckboxProps {
@@ -101,6 +103,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
   onSubmitWithoutSave,
   onPrintPdf,
   onSendEmail,
+  onOpenDecisionTree,
 }) => {
   const [graphMode, setGraphMode] = useState<GraphViewMode>('active');
   const [annexJOpen, setAnnexJOpen] = useState(false);
@@ -964,12 +967,24 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                   Expand any step to inspect exact threshold logic and directive clauses.
                 </p>
               </div>
-              <div className="text-xs font-mono tabular-nums text-slate-600">
-                CatP: <strong className="text-slate-900">{CATEGORY_META[result.catP].shortLabel}</strong>
-                <span className="mx-1.5 text-slate-300">|</span>
-                CatV_H: <strong className="text-slate-900">{CATEGORY_META[result.catVHeader].shortLabel}</strong>
-                <span className="mx-1.5 text-slate-300">|</span>
-                CatV_tot: <strong className="text-slate-900">{CATEGORY_META[result.catVTotal].shortLabel}</strong>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="text-xs font-mono tabular-nums text-slate-600">
+                  CatP: <strong className="text-slate-900">{CATEGORY_META[result.catP].shortLabel}</strong>
+                  <span className="mx-1.5 text-slate-300">|</span>
+                  CatV_H: <strong className="text-slate-900">{CATEGORY_META[result.catVHeader].shortLabel}</strong>
+                  <span className="mx-1.5 text-slate-300">|</span>
+                  CatV_tot: <strong className="text-slate-900">{CATEGORY_META[result.catVTotal].shortLabel}</strong>
+                </div>
+                {onOpenDecisionTree && (
+                  <button
+                    type="button"
+                    onClick={onOpenDecisionTree}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#003366] bg-[#e6eef7] hover:bg-[#003366] hover:text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    View Decision Tree
+                  </button>
+                )}
               </div>
             </div>
 

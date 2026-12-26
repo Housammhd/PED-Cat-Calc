@@ -65,6 +65,8 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
       if (!q) return true;
       return (
         item.projectName.toLowerCase().includes(q) ||
+        (item.input.sapCode ?? '').toLowerCase().includes(q) ||
+        (item.input.customerPartNumber ?? '').toLowerCase().includes(q) ||
         item.result.application.label.toLowerCase().includes(q) ||
         item.result.refrigerant.label.toLowerCase().includes(q) ||
         item.input.headerMaterial.toLowerCase().includes(q) ||
@@ -77,7 +79,9 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
   const exportCsv = () => {
     const headers = [
       'Saved At',
-      'Project / Part Name',
+      'SAP Code',
+      'Customer Part Number',
+      'Reference Summary',
       'Application',
       'Refrigerant',
       'Fluid Group',
@@ -108,6 +112,8 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
 
     const rows = filtered.map((item) => [
       new Date(item.savedAt).toISOString(),
+      item.input.sapCode || '',
+      item.input.customerPartNumber || '',
       item.projectName,
       item.result.application.label,
       item.result.refrigerant.label,
@@ -284,7 +290,7 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search project, refrigerant, application, material..."
+              placeholder="Search SAP code, customer part no., refrigerant, application..."
               className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
@@ -350,7 +356,7 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                  <th className="py-2.5 px-3 whitespace-nowrap">Date / Project</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">SAP / Customer Part</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">Application &amp; Fluid</th>
                   <th className="py-2.5 px-3 text-right whitespace-nowrap">PS [bar]</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">Header &amp; Joints</th>
@@ -367,7 +373,16 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-2.5 px-3">
                         <div className="font-semibold text-slate-900">
-                          {item.projectName || 'Untitled Heat Exchanger'}
+                          {item.input.sapCode ? (
+                            <span className="font-mono text-[#003366]">
+                              SAP {item.input.sapCode}
+                            </span>
+                          ) : null}
+                          {item.input.sapCode && item.input.customerPartNumber ? ' · ' : ''}
+                          {item.input.customerPartNumber ||
+                            (!item.input.sapCode
+                              ? item.projectName || 'Untitled Heat Exchanger'
+                              : '')}
                         </div>
                         <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
                           {new Date(item.savedAt).toLocaleString()}

@@ -626,11 +626,11 @@ export const AnnexGraph: React.FC<AnnexGraphProps> = ({
   const geom = useMemo(() => getTableGeometry(tableId), [tableId]);
 
   const width = 620;
-  const height = compact ? 330 : 370;
+  const height = isPrint ? 290 : compact ? 330 : 370;
   const padLeft = 58;
   const padRight = 22;
-  const padTop = 18;
-  const padBottom = 46;
+  const padTop = isPrint ? 14 : 18;
+  const padBottom = isPrint ? 40 : 46;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
@@ -702,7 +702,11 @@ export const AnnexGraph: React.FC<AnnexGraphProps> = ({
   return (
     <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
       {/* Diagram Card Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-200 bg-slate-50/70">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70 ${
+          isPrint ? 'px-3 py-1.5' : 'px-4 py-2.5'
+        }`}
+      >
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-sm font-bold text-[#003366] whitespace-nowrap">
             {meta.title}
@@ -724,7 +728,7 @@ export const AnnexGraph: React.FC<AnnexGraphProps> = ({
       </div>
 
       {/* SVG Log-Log Plot */}
-      <div className="p-2 sm:p-3">
+      <div className={isPrint ? 'p-1.5' : 'p-2 sm:p-3'}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className={`w-full h-auto select-none ${isPrint ? '' : 'cursor-crosshair'}`}

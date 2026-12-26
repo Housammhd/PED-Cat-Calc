@@ -1,4 +1,9 @@
-import { ANNEX_J_TABLE, CATEGORY_META } from '../data/defaults';
+import {
+  ANNEX_J_TABLE,
+  CATEGORY_META,
+  formatReferenceLabel,
+  normalizeApplicationId,
+} from '../data/defaults';
 import {
   AnnexTableId,
   AppConfig,
@@ -452,8 +457,9 @@ export function calculatePedClassification(
   input: CalculatorInput,
   config: AppConfig
 ): CalculationResult {
+  const resolvedAppId = normalizeApplicationId(input.applicationId);
   const application =
-    config.applications.find((a) => a.id === input.applicationId) ??
+    config.applications.find((a) => a.id === resolvedAppId) ??
     config.applications[0];
   const refrigerant =
     config.refrigerants.find((r) => r.id === input.refrigerantId) ??
@@ -756,7 +762,12 @@ export function describeInputChange(
     })${outcomeSuffix}`;
   }
 
-  return `Loaded configuration "${next.projectName || nextRes.application.label}"${outcomeSuffix}`;
+  const refLabel = formatReferenceLabel(
+    next.sapCode,
+    next.customerPartNumber,
+    next.projectName
+  );
+  return `Loaded configuration "${refLabel || nextRes.application.label}"${outcomeSuffix}`;
 }
 
 export function buildPlainTextReport(
@@ -764,7 +775,8 @@ export function buildPlainTextReport(
   result: CalculationResult
 ): string {
   const dateStr = new Date().toLocaleString();
-  const title = input.projectName?.trim() || `${result.application.label} — ${result.refrigerant.label}`;
+  const sapCode = (input.sapCode ?? '').trim();
+  const customerPartNumber = (input.customerPartNumber ?? '').trim();
   const geomLine =
     input.headerMaterial === 'Cu'
       ? `Header Material: Copper (Cu) | OD: ${input.headerOdMm} mm | Wall: ${input.headerWallMm} mm | Calculated DN: ${result.effectiveDnMm.toFixed(1)} mm`
@@ -776,7 +788,8 @@ export function buildPlainTextReport(
     '============================================================',
     'PED 2014/68/EU HEAT EXCHANGER CLASSIFICATION REPORT',
     '============================================================',
-    `Project / Part:      ${title}`,
+    `SAP Code:            ${sapCode || '—'}`,
+    `Customer Part No.:   ${customerPartNumber || '—'}`,
     `Generated:           ${dateStr}`,
     '',
     '--- DESIGN PARAMETERS ---',

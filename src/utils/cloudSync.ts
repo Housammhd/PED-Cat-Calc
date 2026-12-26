@@ -8,7 +8,12 @@ import {
   query,
   setDoc,
 } from 'firebase/firestore';
-import { DEFAULT_CONFIG, STORAGE_KEYS } from '../data/defaults';
+import {
+  confineApplications,
+  DEFAULT_CONFIG,
+  normalizeApplicationId,
+  STORAGE_KEYS,
+} from '../data/defaults';
 import { HELP_CONTENT, HelpLang, LEGACY_HELP_IMAGE_MAP } from '../data/helpContent';
 import {
   auth,
@@ -45,18 +50,19 @@ function normalizeImageSrc(src: string): string {
 
 function mergeAppConfig(raw: Partial<AppConfig> | null | undefined): AppConfig {
   if (!raw) return DEFAULT_CONFIG;
+  const mergedDefaults = {
+    ...DEFAULT_CONFIG.defaults,
+    ...(raw.defaults ?? {}),
+  };
   return {
-    applications:
-      Array.isArray(raw.applications) && raw.applications.length > 0
-        ? raw.applications
-        : DEFAULT_CONFIG.applications,
+    applications: confineApplications(),
     refrigerants:
       Array.isArray(raw.refrigerants) && raw.refrigerants.length > 0
         ? raw.refrigerants
         : DEFAULT_CONFIG.refrigerants,
     defaults: {
-      ...DEFAULT_CONFIG.defaults,
-      ...(raw.defaults ?? {}),
+      ...mergedDefaults,
+      applicationId: normalizeApplicationId(mergedDefaults.applicationId),
     },
     adminPin:
       typeof raw.adminPin === 'string' && raw.adminPin.length >= 4

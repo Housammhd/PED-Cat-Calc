@@ -13,26 +13,36 @@ export const PrintReportSheet: React.FC<PrintReportSheetProps> = ({
   result,
 }) => {
   const catMeta = CATEGORY_META[result.finalCategory];
-  const title =
-    input.projectName.trim() ||
-    `${result.application.label} — ${result.refrigerant.label}`;
+  const sapCode = (input.sapCode ?? '').trim();
+  const customerPartNumber = (input.customerPartNumber ?? '').trim();
 
   return (
-    <div className="print-only bg-white text-slate-900 p-2">
-      {/* Report Header */}
-      <div className="flex items-start justify-between border-b-2 border-[#003366] pb-3 mb-4">
+    <div className="print-only print-one-page bg-white text-slate-900">
+      {/* Compact Report Header */}
+      <div className="flex items-start justify-between border-b-2 border-[#003366] pb-2 mb-2.5">
         <div>
-          <div className="text-xs font-semibold text-[#003366] tracking-wide">
+          <div className="text-[10px] font-semibold text-[#003366] tracking-wide">
             PED 2014/68/EU · EN 378-2 · EN 14276-2
           </div>
-          <h1 className="text-xl font-bold text-[#003366] mt-0.5">
+          <h1 className="text-lg font-bold text-[#003366] leading-tight mt-0.5">
             Heat Exchanger PED Classification Report
           </h1>
-          <div className="text-xs text-slate-600 mt-1">
-            Project / Part Reference: <strong className="text-slate-900">{title}</strong>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-0.5 text-[11px] text-slate-600 mt-1">
+            <span>
+              SAP Code:{' '}
+              <strong className="font-mono text-slate-900">
+                {sapCode || '—'}
+              </strong>
+            </span>
+            <span>
+              Customer Part Number:{' '}
+              <strong className="text-slate-900">
+                {customerPartNumber || '—'}
+              </strong>
+            </span>
           </div>
         </div>
-        <div className="text-right text-xs text-slate-600 font-mono">
+        <div className="text-right text-[10px] text-slate-600 font-mono leading-snug shrink-0">
           <div>Generated: {new Date().toLocaleDateString()}</div>
           <div>{new Date().toLocaleTimeString()}</div>
         </div>
@@ -40,41 +50,41 @@ export const PrintReportSheet: React.FC<PrintReportSheetProps> = ({
 
       {/* Final Classification Highlight Strip */}
       <div
-        className={`rounded-lg border-2 p-3.5 mb-4 print-break-inside-avoid ${catMeta.cardBorderClass} ${catMeta.cardBgClass}`}
+        className={`rounded-lg border-2 px-3 py-2 mb-2.5 print-break-inside-avoid ${catMeta.cardBorderClass} ${catMeta.cardBgClass}`}
       >
         <div className="flex items-center justify-between gap-4">
           <div>
-            <div className="text-xs font-medium text-slate-600">
+            <div className="text-[10px] font-medium text-slate-600">
               Final PED 2014/68/EU Classification
             </div>
             <div className="flex items-baseline gap-2 mt-0.5">
-              <span className={`text-2xl font-bold ${catMeta.titleTextClass}`}>
+              <span className={`text-xl font-bold leading-none ${catMeta.titleTextClass}`}>
                 {catMeta.label}
               </span>
-              <span className="text-xs font-bold text-[#003366]">
+              <span className="text-[11px] font-bold text-[#003366]">
                 · {result.equipmentType}
               </span>
             </div>
           </div>
-          <div className="text-right font-mono">
-            <div className="text-xs text-slate-500">Active Reference</div>
-            <div className="text-sm font-bold text-[#003366]">
+          <div className="text-right font-mono leading-snug">
+            <div className="text-[10px] text-slate-500">Active Reference</div>
+            <div className="text-xs font-bold text-[#003366]">
               Annex II — Table {result.activeTableId}
             </div>
-            <div className="text-xs text-slate-700 mt-0.5">
+            <div className="text-[11px] text-slate-700">
               EN 14276-2: <strong>Category {result.en14276Category}</strong>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Two-column Input & Calculated Parameters Grid */}
-      <div className="grid grid-cols-2 gap-4 mb-4 print-break-inside-avoid text-xs">
-        <div className="border border-slate-200 rounded-lg p-3">
-          <h2 className="font-bold text-[#003366] border-b border-slate-200 pb-1.5 mb-2">
+      {/* Two-Column Input & Calculated Parameters Grid (Compact Single-Page Layout) */}
+      <div className="grid grid-cols-2 gap-3 mb-2.5 print-break-inside-avoid text-[11px] leading-snug">
+        <div className="border border-slate-200 rounded-lg p-2.5">
+          <h2 className="text-xs font-bold text-[#003366] border-b border-slate-200 pb-1 mb-1.5">
             Design Inputs
           </h2>
-          <dl className="space-y-1">
+          <dl className="space-y-0.5">
             <div className="flex justify-between gap-2">
               <dt className="text-slate-500">Application:</dt>
               <dd className="font-semibold text-right">{result.application.label}</dd>
@@ -118,18 +128,14 @@ export const PrintReportSheet: React.FC<PrintReportSheetProps> = ({
               <dt className="text-slate-500">Biggest Header Length:</dt>
               <dd className="font-mono font-semibold">{input.headerLengthMm} mm</dd>
             </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">Type of Joints:</dt>
-              <dd className="font-semibold">{input.jointType}</dd>
-            </div>
           </dl>
         </div>
 
-        <div className="border border-slate-200 rounded-lg p-3">
-          <h2 className="font-bold text-[#003366] border-b border-slate-200 pb-1.5 mb-2">
-            Calculated Parameters &amp; Compliance
+        <div className="border border-slate-200 rounded-lg p-2.5">
+          <h2 className="text-xs font-bold text-[#003366] border-b border-slate-200 pb-1 mb-1.5">
+            Calculated Parameters &amp; Conformity
           </h2>
-          <dl className="space-y-1">
+          <dl className="space-y-0.5">
             <div className="flex justify-between gap-2">
               <dt className="text-slate-500">Effective DN / Di:</dt>
               <dd className="font-mono font-semibold">{result.effectiveDnMm.toFixed(1)} mm</dd>
@@ -163,27 +169,15 @@ export const PrintReportSheet: React.FC<PrintReportSheetProps> = ({
               <dt className="text-slate-500">Conformity Modules:</dt>
               <dd className="font-mono font-semibold">{result.conformityModules.join(', ')}</dd>
             </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">Pressure Test (PT):</dt>
-              <dd className="font-mono font-semibold text-right">{result.pressureTestTitle}</dd>
-            </div>
           </dl>
         </div>
       </div>
 
-      {/* Compliance Notes */}
-      <div className="border border-slate-200 rounded-lg p-3 mb-4 text-xs space-y-1 print-break-inside-avoid">
+      {/* Streamlined Compliance Summary (EN 14276-2 Piping Category + CE Marking; Permanent Joints & Pressure Test removed) */}
+      <div className="border border-slate-200 rounded-lg px-3 py-2 mb-2.5 text-[11px] leading-snug space-y-1 print-break-inside-avoid">
         <div>
           <strong className="text-[#003366]">CE Marking &amp; Conformity:</strong>{' '}
           {result.ceMarkingText} — {result.conformitySummary}
-        </div>
-        <div>
-          <strong className="text-[#003366]">Pressure Test Recommendation:</strong>{' '}
-          {result.pressureTestDetail}
-        </div>
-        <div>
-          <strong className="text-[#003366]">Permanent Joints ({input.jointType}):</strong>{' '}
-          {result.jointQualificationNote}
         </div>
         <div>
           <strong className="text-[#003366]">EN 14276-2 Piping Category:</strong>{' '}

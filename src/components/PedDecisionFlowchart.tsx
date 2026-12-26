@@ -59,7 +59,7 @@ const PREVIEW_SCENARIOS: PreviewScenario[] = [
     description: 'Tests PED Art. 1(1) scope exclusion branch',
     patch: {
       projectName: 'Low-Pressure Coil (0.4 bar)',
-      applicationId: 'dry-cooler-water-low',
+      applicationId: 'air-cooler-water-glycol',
       refrigerantId: 'water',
       secondaryFluidAir: true,
       psBar: 0.4,

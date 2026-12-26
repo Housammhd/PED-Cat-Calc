@@ -10,7 +10,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { CATEGORY_META } from '../data/defaults';
+import { CATEGORY_META, formatReferenceLabel } from '../data/defaults';
 import {
   buildFirestoreErrorInfo,
   db,
@@ -43,8 +43,10 @@ export async function submitCalculationToDatabase(
 ): Promise<{ ok: boolean; record?: SharedDatabaseRecord; error?: string }> {
   const now = new Date().toISOString();
   const id = makeValidDocId('db');
+  const sapCode = (input.sapCode ?? '').replace(/\D/g, '').slice(0, 8);
+  const customerPartNumber = (input.customerPartNumber ?? '').trim();
   const projectName = (
-    input.projectName.trim() ||
+    formatReferenceLabel(sapCode, customerPartNumber, input.projectName) ||
     `${result.application.label} — ${result.refrigerant.label} (${input.psBar} bar)`
   ).slice(0, 195);
 
@@ -65,7 +67,12 @@ export async function submitCalculationToDatabase(
     submittedByName,
     status: 'submitted',
     adminNotes: '',
-    input: stripUndefined({ ...input, projectName }),
+    input: stripUndefined({
+      ...input,
+      sapCode,
+      customerPartNumber,
+      projectName,
+    }),
     result: stripUndefined(result),
   };
 
@@ -317,7 +324,9 @@ const EXPORT_HEADERS = [
   'Submitted At',
   'Updated At',
   'Status',
-  'Project / Part Name',
+  'SAP Code',
+  'Customer Part Number',
+  'Reference Summary',
   'Designer Name',
   'Designer Email',
   'Application',
@@ -352,6 +361,8 @@ function recordToRow(rec: SharedDatabaseRecord): (string | number)[] {
     rec.createdAt,
     rec.updatedAt,
     rec.status.toUpperCase(),
+    rec.input.sapCode || '',
+    rec.input.customerPartNumber || '',
     rec.projectName,
     rec.submittedByName,
     rec.submittedByEmail,

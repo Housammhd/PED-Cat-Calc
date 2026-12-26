@@ -9,6 +9,13 @@ import {
 
 export const DEFAULT_APPLICATIONS: ApplicationOption[] = [
   {
+    id: 'air-cooler-water-glycol',
+    label: 'Air cooler Water + Glycol',
+    fluidState: 'LIQUID',
+    pipingEligible: true,
+    notes: 'Chilled or warm water/glycol air cooler coil; eligible for PED Guideline B-04.',
+  },
+  {
     id: 'condenser',
     label: 'Condenser',
     fluidState: 'GAS',
@@ -17,7 +24,7 @@ export const DEFAULT_APPLICATIONS: ApplicationOption[] = [
   },
   {
     id: 'evaporator',
-    label: 'Evaporator (DX / Pump)',
+    label: 'Evaporator',
     fluidState: 'GAS',
     pipingEligible: true,
     notes: 'Direct-expansion or pumped refrigerant evaporator coil; eligible for PED Guideline B-04.',
@@ -30,55 +37,59 @@ export const DEFAULT_APPLICATIONS: ApplicationOption[] = [
     notes: 'Transcritical CO₂ / high-pressure gas cooler coil; eligible for PED Guideline B-04.',
   },
   {
-    id: 'heat-pump-coil',
-    label: 'Heat Pump Coil',
+    id: 'heat-pump',
+    label: 'Heat Pump (Cond+Evap)',
     fluidState: 'GAS',
     pipingEligible: true,
-    notes: 'Reversible heat pump air-to-refrigerant coil; eligible for PED Guideline B-04.',
+    notes: 'Reversible heat pump condenser/evaporator coil; eligible for PED Guideline B-04.',
   },
   {
-    id: 'air-cooler-water-low',
-    label: 'Air Cooler Water/Glycol (TS ≤ 110°C)',
-    fluidState: 'LIQUID',
-    pipingEligible: true,
-    notes: 'Chilled or warm water/glycol air coil with vapour pressure ≤ 0.5 bar above atmospheric.',
-  },
-  {
-    id: 'dry-cooler-water-low',
-    label: 'Dry Cooler Water/Glycol (TS ≤ 110°C)',
-    fluidState: 'LIQUID',
-    pipingEligible: true,
-    notes: 'Finned-tube air-cooled dry cooler with liquid water/glycol (TS ≤ 110°C).',
-  },
-  {
-    id: 'air-cooler-water-high',
-    label: 'Air Cooler Water/Glycol (TS > 110°C)',
+    id: 'other-applications',
+    label: 'Other Applications',
     fluidState: 'GAS',
-    pipingEligible: true,
-    notes: 'Superheated water/glycol above 110°C has vapour pressure > 0.5 bar → treated as GAS under PED.',
-  },
-  {
-    id: 'dry-cooler-water-high',
-    label: 'Dry Cooler Water/Glycol (TS > 110°C)',
-    fluidState: 'GAS',
-    pipingEligible: true,
-    notes: 'High-temperature dry cooler above 110°C → treated as GAS under PED Art. 13.',
-  },
-  {
-    id: 'oil-cooler',
-    label: 'Oil Cooler',
-    fluidState: 'LIQUID',
     pipingEligible: false,
-    notes: 'Industrial oil heat exchanger; evaluated directly as Vessel under Annex II Tables 3–4.',
+    notes: 'Other non-standard heat exchanger applications; evaluated directly as Vessel under Annex II.',
   },
   {
     id: 'process-liquid-cooler',
-    label: 'Process Liquid Cooler / Other',
+    label: 'Process Liquid Cooler',
     fluidState: 'LIQUID',
     pipingEligible: false,
-    notes: 'General process liquid heat exchanger; evaluated directly as Vessel.',
+    notes: 'Industrial process liquid cooler; evaluated directly as Vessel under Annex II Tables 3–4.',
   },
 ];
+
+const LEGACY_APP_ID_MAP: Record<string, string> = {
+  'air-cooler-water-low': 'air-cooler-water-glycol',
+  'dry-cooler-water-low': 'air-cooler-water-glycol',
+  'air-cooler-water-high': 'air-cooler-water-glycol',
+  'dry-cooler-water-high': 'air-cooler-water-glycol',
+  'heat-pump-coil': 'heat-pump',
+  'oil-cooler': 'other-applications',
+};
+
+export function normalizeApplicationId(id?: string): string {
+  if (!id) return 'condenser';
+  const mapped = LEGACY_APP_ID_MAP[id] ?? id;
+  return DEFAULT_APPLICATIONS.some((a) => a.id === mapped) ? mapped : 'condenser';
+}
+
+export function confineApplications(): ApplicationOption[] {
+  return DEFAULT_APPLICATIONS.map((a) => ({ ...a }));
+}
+
+export function formatReferenceLabel(
+  sapCode?: string,
+  customerPartNumber?: string,
+  legacyProjectName?: string
+): string {
+  const sap = (sapCode ?? '').trim();
+  const cpn = (customerPartNumber ?? '').trim();
+  if (sap && cpn) return `SAP ${sap} — ${cpn}`;
+  if (sap) return `SAP ${sap}`;
+  if (cpn) return cpn;
+  return (legacyProjectName ?? '').trim();
+}
 
 export const DEFAULT_REFRIGERANTS: RefrigerantOption[] = [
   // Group 1 (Flammable / Toxic)
@@ -263,7 +274,9 @@ export const DEFAULT_CONFIG: AppConfig = {
 export function createDefaultInput(config: AppConfig): CalculatorInput {
   return {
     projectName: '',
-    applicationId: config.defaults.applicationId,
+    sapCode: '',
+    customerPartNumber: '',
+    applicationId: normalizeApplicationId(config.defaults.applicationId),
     refrigerantId: config.defaults.refrigerantId,
     secondaryFluidAir: config.defaults.secondaryFluidAir,
     psBar: config.defaults.psBar,
@@ -293,7 +306,9 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     label: 'R410A Condenser (Cat I Piping)',
     description: 'PS 45 bar, Cu 54×2 mm, L 1200 mm — Table 7 Cat I',
     patch: {
-      projectName: 'Condenser Coil — R410A 54mm Header',
+      sapCode: '10452001',
+      customerPartNumber: 'HX-COND-R410A-54',
+      projectName: 'SAP 10452001 — HX-COND-R410A-54',
       applicationId: 'condenser',
       refrigerantId: 'r410a',
       secondaryFluidAir: true,
@@ -311,7 +326,9 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     label: 'R290 Propane Evaporator (Cat II)',
     description: 'Group 1 flammable gas, PS 28 bar, Cu 42×2 mm — Table 6',
     patch: {
-      projectName: 'Propane DX Evaporator — R290',
+      sapCode: '10290042',
+      customerPartNumber: 'HX-EVAP-R290-42',
+      projectName: 'SAP 10290042 — HX-EVAP-R290-42',
       applicationId: 'evaporator',
       refrigerantId: 'r290',
       secondaryFluidAir: true,
@@ -329,7 +346,9 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     label: 'CO₂ Gas Cooler (Steel DN 50)',
     description: 'Transcritical R744, PS 120 bar, Steel DN 50, Welded',
     patch: {
-      projectName: 'CO2 Transcritical Gas Cooler 120 bar',
+      sapCode: '10744120',
+      customerPartNumber: 'GC-CO2-DN50-120B',
+      projectName: 'SAP 10744120 — GC-CO2-DN50-120B',
       applicationId: 'gas-cooler',
       refrigerantId: 'r744',
       secondaryFluidAir: true,
@@ -347,7 +366,9 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     label: 'Brine / Non-Air Condenser (Vessel)',
     description: 'Secondary fluid Air = No → Full Vessel Table 2 evaluation',
     patch: {
-      projectName: 'Water-Cooled R410A Condenser',
+      sapCode: '10410065',
+      customerPartNumber: 'WC-COND-DN65-V28',
+      projectName: 'SAP 10410065 — WC-COND-DN65-V28',
       applicationId: 'condenser',
       refrigerantId: 'r410a',
       secondaryFluidAir: false,

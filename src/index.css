@@ -45,14 +45,17 @@
   animation: result-pulse-ring 750ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Print / PDF Engineering Report Styling */
+/* Print / PDF Engineering Report Styling (Guaranteed Single Page) */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm;
+    margin: 9mm 10mm;
   }
 
+  html,
   body {
+    margin: 0 !important;
+    padding: 0 !important;
     background: #ffffff !important;
     color: #0f172a !important;
     -webkit-print-color-adjust: exact !important;
@@ -65,6 +68,13 @@
 
   .print-only {
     display: block !important;
+  }
+
+  .print-one-page {
+    max-height: 277mm;
+    overflow: hidden;
+    page-break-after: avoid;
+    break-after: avoid;
   }
 
   .print-break-inside-avoid {

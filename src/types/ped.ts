@@ -43,6 +43,8 @@ export interface AnnexJRow {
 
 export interface CalculatorInput {
   projectName: string;
+  sapCode: string;
+  customerPartNumber: string;
   applicationId: string;
   refrigerantId: string;
   secondaryFluidAir: boolean;

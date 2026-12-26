@@ -20,7 +20,10 @@ import { SavedHistoryView } from './components/SavedHistoryView';
 import { useFirebaseAuth } from './contexts/FirebaseAuthContext';
 import {
   CATEGORY_META,
+  confineApplications,
   DEFAULT_CONFIG,
+  formatReferenceLabel,
+  normalizeApplicationId,
   STORAGE_KEYS,
   createDefaultInput,
 } from './data/defaults';
@@ -61,18 +64,19 @@ function loadStoredConfig(): AppConfig {
     const raw = localStorage.getItem(STORAGE_KEYS.CONFIG);
     if (!raw) return DEFAULT_CONFIG;
     const parsed = JSON.parse(raw) as Partial<AppConfig>;
+    const mergedDefaults = {
+      ...DEFAULT_CONFIG.defaults,
+      ...(parsed.defaults ?? {}),
+    };
     return {
-      applications:
-        Array.isArray(parsed.applications) && parsed.applications.length > 0
-          ? parsed.applications
-          : DEFAULT_CONFIG.applications,
+      applications: confineApplications(),
       refrigerants:
         Array.isArray(parsed.refrigerants) && parsed.refrigerants.length > 0
           ? parsed.refrigerants
           : DEFAULT_CONFIG.refrigerants,
       defaults: {
-        ...DEFAULT_CONFIG.defaults,
-        ...(parsed.defaults ?? {}),
+        ...mergedDefaults,
+        applicationId: normalizeApplicationId(mergedDefaults.applicationId),
       },
       adminPin:
         typeof parsed.adminPin === 'string' && parsed.adminPin.length >= 4
@@ -285,15 +289,25 @@ export default function App() {
   };
 
   const handleSaveToHistory = async () => {
+    const sap = (input.sapCode ?? '').trim();
+    if (sap.length > 0 && sap.length !== 8) {
+      showToast('SAP Code must be exactly 8 numeric digits (or leave it blank).');
+      return;
+    }
     const projectName =
-      input.projectName.trim() ||
+      formatReferenceLabel(input.sapCode, input.customerPartNumber, input.projectName) ||
       `${result.application.label} — ${result.refrigerant.label} (${input.psBar} bar)`;
 
     const entry: SavedCalculation = {
       id: `calc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       savedAt: new Date().toISOString(),
       projectName,
-      input: { ...input, projectName },
+      input: {
+        ...input,
+        sapCode: sap,
+        customerPartNumber: (input.customerPartNumber ?? '').trim(),
+        projectName,
+      },
       result,
     };
 
@@ -321,6 +335,11 @@ export default function App() {
   };
 
   const handleSaveToDatabase = async () => {
+    const sap = (input.sapCode ?? '').trim();
+    if (sap.length > 0 && sap.length !== 8) {
+      showToast('SAP Code must be exactly 8 numeric digits (or leave it blank).');
+      return;
+    }
     if (result.validationWarnings.length > 0) {
       showToast(`Validation check: ${result.validationWarnings[0]}`);
       return;
@@ -396,7 +415,7 @@ export default function App() {
 
   const handleSendEmail = (recipientEmail: string) => {
     const projectLabel =
-      input.projectName.trim() ||
+      formatReferenceLabel(input.sapCode, input.customerPartNumber, input.projectName) ||
       `${result.application.label} (${result.refrigerant.label})`;
     const subject = `PED 2014/68/EU Classification Report: ${projectLabel} — ${CATEGORY_META[result.finalCategory].label}`;
     const body = buildPlainTextReport(input, result);
@@ -429,7 +448,13 @@ export default function App() {
 
   const handleLoadFromHistory = (item: SavedCalculation) => {
     userEditedInputRef.current = true;
-    setInput(item.input);
+    setInput({
+      ...createDefaultInput(config),
+      ...item.input,
+      sapCode: item.input.sapCode ?? '',
+      customerPartNumber: item.input.customerPartNumber ?? '',
+      applicationId: normalizeApplicationId(item.input.applicationId),
+    });
     setActiveTab('calculator');
     setChangeNote(
       `Loaded saved record "${item.projectName}" (${new Date(
@@ -441,7 +466,13 @@ export default function App() {
 
   const handleLoadFromDatabase = (record: SharedDatabaseRecord) => {
     userEditedInputRef.current = true;
-    setInput(record.input);
+    setInput({
+      ...createDefaultInput(config),
+      ...record.input,
+      sapCode: record.input.sapCode ?? '',
+      customerPartNumber: record.input.customerPartNumber ?? '',
+      applicationId: normalizeApplicationId(record.input.applicationId),
+    });
     setActiveTab('calculator');
     setChangeNote(
       `Loaded shared database record "${record.projectName}" submitted by ${record.submittedByName} (${record.submittedByEmail}) → ${CATEGORY_META[record.result.finalCategory].label} (${record.result.equipmentType}, Table ${record.result.activeTableId}).`

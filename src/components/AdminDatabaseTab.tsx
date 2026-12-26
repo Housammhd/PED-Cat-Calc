@@ -21,7 +21,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { CATEGORY_META } from '../data/defaults';
+import {
+  CATEGORY_META,
+  formatReferenceLabel,
+  normalizeApplicationId,
+} from '../data/defaults';
 import {
   AnnexTableId,
   AppConfig,
@@ -145,6 +149,8 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
       if (!q) return true;
       return (
         rec.projectName.toLowerCase().includes(q) ||
+        (rec.input.sapCode ?? '').toLowerCase().includes(q) ||
+        (rec.input.customerPartNumber ?? '').toLowerCase().includes(q) ||
         rec.submittedByName.toLowerCase().includes(q) ||
         rec.submittedByEmail.toLowerCase().includes(q) ||
         rec.result.application.label.toLowerCase().includes(q) ||
@@ -178,7 +184,12 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
     setEditDesignerEmail(rec.submittedByEmail);
     setEditStatus(rec.status);
     setEditAdminNotes(rec.adminNotes || '');
-    setEditInput(structuredClone(rec.input));
+    setEditInput({
+      ...structuredClone(rec.input),
+      sapCode: rec.input.sapCode ?? '',
+      customerPartNumber: rec.input.customerPartNumber ?? '',
+      applicationId: normalizeApplicationId(rec.input.applicationId),
+    });
     setEditError(null);
   };
 
@@ -190,19 +201,30 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
 
   const handleSaveEdit = async () => {
     if (!editingRecord || !editInput || !liveEditedResult) return;
+    const sap = (editInput.sapCode ?? '').replace(/\D/g, '').slice(0, 8);
+    if (sap.length > 0 && sap.length !== 8) {
+      setEditError('SAP Code must be exactly 8 numeric digits (or leave it blank).');
+      return;
+    }
     setIsSavingEdit(true);
     setEditError(null);
 
+    const cpn = (editInput.customerPartNumber ?? '').trim();
+    const resolvedProjectName =
+      formatReferenceLabel(sap, cpn, editProjectName) || editingRecord.projectName;
+
     const nextRecord: SharedDatabaseRecord = {
       ...editingRecord,
-      projectName: editProjectName.trim() || editingRecord.projectName,
+      projectName: resolvedProjectName,
       submittedByName: editDesignerName.trim() || 'Guest Designer',
       submittedByEmail: editDesignerEmail.trim() || 'guest@anonymous',
       status: editStatus,
       adminNotes: editAdminNotes,
       input: {
         ...editInput,
-        projectName: editProjectName.trim() || editingRecord.projectName,
+        sapCode: sap,
+        customerPartNumber: cpn,
+        projectName: resolvedProjectName,
       },
       result: liveEditedResult,
     };
@@ -421,7 +443,7 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search project, designer email/name, refrigerant, notes..."
+              placeholder="Search SAP code, customer part no., designer email, refrigerant, notes..."
               className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
@@ -496,7 +518,7 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                  <th className="py-2.5 px-3 whitespace-nowrap">Project &amp; Submitted</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">SAP / Customer Part</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">Designer</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">Design Summary</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">PED Classification</th>
@@ -512,7 +534,14 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
                     <tr key={rec.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-2.5 px-3 max-w-[230px]">
                         <div className="font-semibold text-slate-900 truncate" title={rec.projectName}>
-                          {rec.projectName}
+                          {rec.input.sapCode ? (
+                            <span className="font-mono text-[#003366]">
+                              SAP {rec.input.sapCode}
+                            </span>
+                          ) : null}
+                          {rec.input.sapCode && rec.input.customerPartNumber ? ' · ' : ''}
+                          {rec.input.customerPartNumber ||
+                            (!rec.input.sapCode ? rec.projectName : '')}
                         </div>
                         <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
                           {new Date(rec.createdAt).toLocaleString()}
@@ -720,12 +749,39 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">
-                      Project / Part Reference
+                      SAP Code (8 digits)
                     </label>
                     <input
                       type="text"
-                      value={editProjectName}
-                      onChange={(e) => setEditProjectName(e.target.value)}
+                      inputMode="numeric"
+                      maxLength={8}
+                      value={editInput.sapCode ?? ''}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, '').slice(0, 8);
+                        setEditInput({ ...editInput, sapCode: digits });
+                        setEditProjectName(
+                          formatReferenceLabel(digits, editInput.customerPartNumber)
+                        );
+                      }}
+                      placeholder="12345678"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Customer Part Number
+                    </label>
+                    <input
+                      type="text"
+                      value={editInput.customerPartNumber ?? ''}
+                      onChange={(e) => {
+                        const nextCpn = e.target.value;
+                        setEditInput({ ...editInput, customerPartNumber: nextCpn });
+                        setEditProjectName(
+                          formatReferenceLabel(editInput.sapCode, nextCpn)
+                        );
+                      }}
+                      placeholder="Free text"
                       className="w-full px-3 py-2 border border-slate-300 rounded-md"
                     />
                   </div>
@@ -757,7 +813,7 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
                       className="w-full px-3 py-2 border border-slate-300 rounded-md"
                     />
                   </div>
-                  <div>
+                  <div className="sm:col-span-2">
                     <label className="block font-semibold text-slate-700 mb-1">
                       Designer Email
                     </label>

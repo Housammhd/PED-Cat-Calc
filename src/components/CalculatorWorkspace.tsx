@@ -16,7 +16,12 @@ import {
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
-import { CATEGORY_META, SAMPLE_PRESETS } from '../data/defaults';
+import {
+  CATEGORY_META,
+  formatReferenceLabel,
+  normalizeApplicationId,
+  SAMPLE_PRESETS,
+} from '../data/defaults';
 import {
   AppConfig,
   CalculationResult,
@@ -223,25 +228,86 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
 
             {/* Form Fields */}
             <div className="space-y-4 pt-4">
-              {/* Optional Project / Part Name */}
-              <div>
-                <label
-                  htmlFor="project-name-input"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
-                >
-                  Project / Part Reference <span className="font-normal text-slate-400">(optional)</span>
-                </label>
-                <input
-                  id="project-name-input"
-                  type="text"
-                  value={input.projectName}
-                  onChange={(e) => onUpdateInput({ projectName: e.target.value })}
-                  placeholder="e.g. HX-204 Condenser Coil — Unit A"
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
-                />
+              {/* 1. SAP Code (8 digits) & 2. Customer Part Number (free text) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label
+                      htmlFor="sap-code-input"
+                      className="text-xs font-semibold text-slate-800"
+                    >
+                      SAP Code
+                    </label>
+                    <span
+                      className={`text-[11px] font-mono tabular-nums ${
+                        (input.sapCode ?? '').length === 8
+                          ? 'text-emerald-700 font-semibold'
+                          : (input.sapCode ?? '').length > 0
+                          ? 'text-amber-700 font-semibold'
+                          : 'text-slate-400'
+                      }`}
+                    >
+                      {(input.sapCode ?? '').length}/8 digits
+                    </span>
+                  </div>
+                  <input
+                    id="sap-code-input"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]{8}"
+                    maxLength={8}
+                    value={input.sapCode ?? ''}
+                    onChange={(e) => {
+                      const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 8);
+                      onUpdateInput({
+                        sapCode: digitsOnly,
+                        projectName: formatReferenceLabel(
+                          digitsOnly,
+                          input.customerPartNumber
+                        ),
+                      });
+                    }}
+                    placeholder="8-digit SAP number (e.g. 12345678)"
+                    className={`w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border rounded-md text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-1 ${
+                      (input.sapCode ?? '').length > 0 &&
+                      (input.sapCode ?? '').length < 8
+                        ? 'border-amber-400 focus:border-amber-500 focus:ring-amber-500'
+                        : 'border-slate-300 focus:border-[#003366] focus:ring-[#003366]'
+                    }`}
+                  />
+                  {(input.sapCode ?? '').length > 0 &&
+                    (input.sapCode ?? '').length < 8 && (
+                      <p className="mt-1 text-[11px] text-amber-700">
+                        SAP Code must be exactly 8 numeric digits.
+                      </p>
+                    )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="customer-part-number-input"
+                    className="block text-xs font-semibold text-slate-800 mb-1"
+                  >
+                    Customer Part Number
+                  </label>
+                  <input
+                    id="customer-part-number-input"
+                    type="text"
+                    value={input.customerPartNumber ?? ''}
+                    onChange={(e) => {
+                      const nextCpn = e.target.value;
+                      onUpdateInput({
+                        customerPartNumber: nextCpn,
+                        projectName: formatReferenceLabel(input.sapCode, nextCpn),
+                      });
+                    }}
+                    placeholder="Free text (e.g. HX-204A / Rev.B)"
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
+                  />
+                </div>
               </div>
 
-              {/* 1 & 2. Application & Refrigerant Dropdowns */}
+              {/* Application & Refrigerant Dropdowns */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label
@@ -253,7 +319,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                   <div className="relative">
                     <select
                       id="application-select"
-                      value={input.applicationId}
+                      value={normalizeApplicationId(input.applicationId)}
                       onChange={(e) => onUpdateInput({ applicationId: e.target.value })}
                       className="w-full appearance-none pl-3 pr-9 py-2 text-sm font-medium bg-white border border-[#003366]/70 rounded-md text-slate-900 focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366] cursor-pointer"
                     >

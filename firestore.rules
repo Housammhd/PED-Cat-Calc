@@ -5,10 +5,18 @@ service cloud.firestore {
     // ===============================================================
     // Helper Functions
     // ===============================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
     function isAuthorizedAdmin() {
       return request.auth != null
         && request.auth.token.email == 'housamm81@gmail.com'
         && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
     }
 
     function isValidLang(lang) {
@@ -21,6 +29,14 @@ service cloud.firestore {
 
     function isNonEmptyString(val, maxLen) {
       return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidSharedStatus(status) {
+      return status in ['submitted', 'reviewed', 'approved', 'archived'];
     }
 
     // ===============================================================
@@ -134,6 +150,128 @@ service cloud.firestore {
         && isNonEmptyString(request.resource.data.summary, 400)
         && request.resource.data.actorEmail == request.auth.token.email;
       allow update, delete: if isAuthorizedAdmin();
+    }
+
+    // ===============================================================
+    // 5. Designer Profiles & Private Personal History (300+ Users)
+    // ===============================================================
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAuthorizedAdmin();
+      allow list: if isAuthorizedAdmin();
+      allow create: if isOwner(userId)
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'createdAt',
+          'lastLoginAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role == 'designer'
+        && isNonEmptyString(request.resource.data.email, 200)
+        && isBoundedString(request.resource.data.displayName, 120)
+        && isNonEmptyString(request.resource.data.createdAt, 64)
+        && isNonEmptyString(request.resource.data.lastLoginAt, 64);
+      allow update: if isOwner(userId)
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'createdAt',
+          'lastLoginAt'
+        ])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.role == resource.data.role
+        && isNonEmptyString(request.resource.data.email, 200)
+        && isBoundedString(request.resource.data.displayName, 120)
+        && isNonEmptyString(request.resource.data.lastLoginAt, 64);
+      allow delete: if isAuthorizedAdmin();
+
+      // Strictly private per-user Saved History
+      match /history/{calcId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidId(calcId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'savedAt',
+            'projectName',
+            'input',
+            'result'
+          ])
+          && request.resource.data.id == calcId
+          && isNonEmptyString(request.resource.data.savedAt, 64)
+          && isNonEmptyString(request.resource.data.projectName, 200)
+          && request.resource.data.input is map
+          && request.resource.data.result is map;
+        allow delete: if isOwner(userId) && isValidId(calcId);
+      }
+    }
+
+    // ===============================================================
+    // 6. Central Shared Database ("Save to Database")
+    //    - Anyone (signed-in designers or guests) can submit a validated record
+    //    - Only Admin (housamm81@gmail.com) can examine, edit, delete, & extract
+    // ===============================================================
+    match /sharedCalculations/{calcId} {
+      allow get, list: if isAuthorizedAdmin();
+
+      allow create: if isValidId(calcId)
+        && request.resource.data.keys().hasOnly([
+          'id',
+          'createdAt',
+          'updatedAt',
+          'projectName',
+          'submittedByUid',
+          'submittedByEmail',
+          'submittedByName',
+          'status',
+          'adminNotes',
+          'input',
+          'result'
+        ])
+        && request.resource.data.id == calcId
+        && isNonEmptyString(request.resource.data.createdAt, 64)
+        && isNonEmptyString(request.resource.data.updatedAt, 64)
+        && isNonEmptyString(request.resource.data.projectName, 200)
+        && isBoundedString(request.resource.data.submittedByUid, 128)
+        && isBoundedString(request.resource.data.submittedByEmail, 200)
+        && isBoundedString(request.resource.data.submittedByName, 120)
+        && request.resource.data.status == 'submitted'
+        && isBoundedString(request.resource.data.adminNotes, 1000)
+        && request.resource.data.input is map
+        && request.resource.data.result is map
+        && (
+          !isSignedIn()
+          || request.resource.data.submittedByUid == request.auth.uid
+        );
+
+      allow update: if isAuthorizedAdmin()
+        && isValidId(calcId)
+        && request.resource.data.keys().hasOnly([
+          'id',
+          'createdAt',
+          'updatedAt',
+          'projectName',
+          'submittedByUid',
+          'submittedByEmail',
+          'submittedByName',
+          'status',
+          'adminNotes',
+          'input',
+          'result'
+        ])
+        && request.resource.data.id == calcId
+        && isNonEmptyString(request.resource.data.updatedAt, 64)
+        && isNonEmptyString(request.resource.data.projectName, 200)
+        && isValidSharedStatus(request.resource.data.status)
+        && isBoundedString(request.resource.data.adminNotes, 2000)
+        && request.resource.data.input is map
+        && request.resource.data.result is map;
+
+      allow delete: if isAuthorizedAdmin() && isValidId(calcId);
     }
 
     // ===============================================================

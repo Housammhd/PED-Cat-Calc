@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Cloud,
   CloudOff,
+  Database,
   Download,
   Loader2,
   LogOut,
@@ -13,10 +14,12 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Settings,
   ShieldCheck,
   Trash2,
   Undo2,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import { useFirebaseAuth } from '../contexts/FirebaseAuthContext';
@@ -28,8 +31,10 @@ import {
   FluidState,
   HeaderMaterial,
   JointType,
+  SharedDatabaseRecord,
 } from '../types/ped';
 import { CloudSaveResult } from '../utils/cloudSync';
+import { AdminDatabaseTab, AdminDesignersTab } from './AdminDatabaseTab';
 
 interface AdminSettingsViewProps {
   config: AppConfig;
@@ -41,14 +46,18 @@ interface AdminSettingsViewProps {
   };
   onSaveConfigToCloud: (nextConfig: AppConfig) => Promise<CloudSaveResult>;
   onApplyDefaultsToCalculator: (nextConfig: AppConfig) => void;
+  onLoadFromDatabase?: (record: SharedDatabaseRecord) => void;
   onShowToast: (message: string) => void;
 }
+
+type AdminSubTab = 'database' | 'config' | 'designers';
 
 export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
   config,
   cloudMeta,
   onSaveConfigToCloud,
   onApplyDefaultsToCalculator,
+  onLoadFromDatabase,
   onShowToast,
 }) => {
   const {
@@ -60,6 +69,8 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
     signInWithGoogle,
     signOutAdmin,
   } = useFirebaseAuth();
+
+  const [adminSubTab, setAdminSubTab] = useState<AdminSubTab>('database');
 
   // Draft editing state (explicit Save to Cloud with live feedback)
   const [draft, setDraft] = useState<AppConfig>(() => structuredClone(config));
@@ -391,10 +402,82 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
   }
 
   // =========================================================================
-  // UNLOCKED ADMIN CONFIGURATION VIEW
+  // UNLOCKED ADMIN WORKSPACE (Database Manager + Config + Designers)
   // =========================================================================
   return (
     <div className="space-y-5">
+      {/* Admin Top Sub-Navigation Bar */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-xs px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="inline-flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 border border-slate-200 rounded-lg"
+          role="tablist"
+          aria-label="Admin sections"
+        >
+          {(
+            [
+              { id: 'database', label: 'Submitted Database', icon: Database },
+              { id: 'config', label: 'Configuration & Dropdowns', icon: Settings },
+              { id: 'designers', label: 'Registered Designers', icon: Users },
+            ] as {
+              id: AdminSubTab;
+              label: string;
+              icon: React.ComponentType<{ className?: string }>;
+            }[]
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = adminSubTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setAdminSubTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'bg-[#003366] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2.5 text-xs">
+          <span className="hidden sm:inline text-slate-500">
+            Admin:{' '}
+            <strong className="font-mono text-[#003366]">
+              {user?.email || AUTHORIZED_ADMIN_EMAIL}
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => void signOutAdmin()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      {adminSubTab === 'database' && (
+        <AdminDatabaseTab
+          config={config}
+          onLoadInCalculator={onLoadFromDatabase}
+          onShowToast={onShowToast}
+        />
+      )}
+
+      {adminSubTab === 'designers' && (
+        <AdminDesignersTab onShowToast={onShowToast} />
+      )}
+
+      {adminSubTab === 'config' && (
+        <div className="space-y-5">
       {/* Header & Live Cloud Save Bar */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -1090,6 +1173,8 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
           </div>
         </div>
       </div>
+        </div>
+      )}
     </div>
   );
 };

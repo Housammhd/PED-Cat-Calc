@@ -1,15 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardCopy,
   Gauge,
   HelpCircle,
+  LogIn,
   Printer,
   ShieldCheck,
+  User as UserIcon,
   X,
 } from 'lucide-react';
 import { AdminSettingsView } from './components/AdminSettingsView';
 import { CalculatorWorkspace } from './components/CalculatorWorkspace';
+import { DesignerAuthModal } from './components/DesignerAuthModal';
 import { HelpCenterModal } from './components/HelpCenterModal';
 import { PrintReportSheet } from './components/PrintReportSheet';
 import { ReferenceTablesView, RefSubTab } from './components/ReferenceTablesView';
@@ -27,7 +30,16 @@ import {
   AppConfig,
   CalculatorInput,
   SavedCalculation,
+  SharedDatabaseRecord,
 } from './types/ped';
+import {
+  clearUserCloudHistory,
+  deleteUserCloudHistoryItem,
+  importLocalHistoryToCloud,
+  loadUserCloudHistory,
+  saveUserCloudHistoryItem,
+  submitCalculationToDatabase,
+} from './utils/calculationsDb';
 import {
   CloudSaveResult,
   loadCloudAppConfig,
@@ -84,7 +96,7 @@ function loadStoredHistory(): SavedCalculation[] {
 }
 
 export default function App() {
-  const { isAdmin } = useFirebaseAuth();
+  const { user, isSignedIn, isAdmin, userDisplayName } = useFirebaseAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('calculator');
   const [refSubTab, setRefSubTab] = useState<RefSubTab>('flowchart');
   const [config, setConfig] = useState<AppConfig>(() => loadStoredConfig());
@@ -101,9 +113,16 @@ export default function App() {
   );
   const userEditedInputRef = useRef(false);
 
-  const [history, setHistory] = useState<SavedCalculation[]>(() =>
+  // Separate local guest history vs signed-in user's private Firebase cloud history
+  const [localHistory, setLocalHistory] = useState<SavedCalculation[]>(() =>
     loadStoredHistory()
   );
+  const [cloudHistory, setCloudHistory] = useState<SavedCalculation[]>([]);
+  const [isLoadingCloudHistory, setIsLoadingCloudHistory] = useState(false);
+  const [isSavingToDatabase, setIsSavingToDatabase] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const activeHistory = isSignedIn ? cloudHistory : localHistory;
 
   const [changeNote, setChangeNote] = useState<string>(
     'Default configuration loaded: Condenser with R410A (Group 2, GAS), Secondary Fluid Air = Yes, PS = 45 bar, Copper header 22.23 × 1.5 mm (DN 19.2 mm). Edit any parameter to see live PED 2014/68/EU classification updates.'
@@ -152,6 +171,25 @@ export default function App() {
     };
   }, []);
 
+  // Load signed-in user's private cloud history whenever authentication user changes
+  const refreshCloudHistory = useCallback(async (uid: string) => {
+    setIsLoadingCloudHistory(true);
+    const res = await loadUserCloudHistory(uid);
+    if (res.ok) {
+      setCloudHistory(res.items);
+    }
+    setIsLoadingCloudHistory(false);
+  }, []);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setCloudHistory([]);
+      setIsLoadingCloudHistory(false);
+      return;
+    }
+    void refreshCloudHistory(user.uid);
+  }, [user?.uid, refreshCloudHistory]);
+
   useEffect(() => {
     try {
       localStorage.setItem('ped_calc_help_lang_v1', helpLang);
@@ -160,14 +198,14 @@ export default function App() {
     }
   }, [helpLang]);
 
-  // Persist history in localStorage
+  // Persist guest local history in localStorage
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history));
+      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(localHistory));
     } catch {
       // Ignore storage quota errors
     }
-  }, [history]);
+  }, [localHistory]);
 
   const result = useMemo(
     () => calculatePedClassification(input, config),
@@ -246,33 +284,109 @@ export default function App() {
     });
   };
 
-  const handleSaveToHistory = () => {
+  const handleSaveToHistory = async () => {
     const projectName =
       input.projectName.trim() ||
       `${result.application.label} — ${result.refrigerant.label} (${input.psBar} bar)`;
 
     const entry: SavedCalculation = {
-      id: `calc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: `calc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       savedAt: new Date().toISOString(),
       projectName,
       input: { ...input, projectName },
       result,
     };
-    setHistory((prev) => [entry, ...prev]);
+
     triggerHighlight();
-    showToast(
-      `Saved "${projectName}" (${CATEGORY_META[result.finalCategory].label}) to Saved History.`
-    );
+
+    if (isSignedIn && user?.uid) {
+      setCloudHistory((prev) => [entry, ...prev]);
+      const res = await saveUserCloudHistoryItem(user.uid, entry);
+      if (res.ok) {
+        showToast(
+          `Saved "${projectName}" (${CATEGORY_META[result.finalCategory].label}) privately to your cloud History (${user.email}).`
+        );
+      } else {
+        setCloudHistory((prev) => prev.filter((item) => item.id !== entry.id));
+        showToast(
+          `Could not save to cloud History: ${res.error || 'Check Firebase rules.'}`
+        );
+      }
+    } else {
+      setLocalHistory((prev) => [entry, ...prev]);
+      showToast(
+        `Saved "${projectName}" (${CATEGORY_META[result.finalCategory].label}) to local browser History.`
+      );
+    }
   };
 
-  const handleSubmitWithoutSave = () => {
-    triggerHighlight();
+  const handleSaveToDatabase = async () => {
     if (result.validationWarnings.length > 0) {
       showToast(`Validation check: ${result.validationWarnings[0]}`);
+      return;
+    }
+    setIsSavingToDatabase(true);
+    try {
+      const res = await submitCalculationToDatabase(input, result, user);
+      triggerHighlight();
+      if (res.ok && res.record) {
+        showToast(
+          `Saved "${res.record.projectName}" (${CATEGORY_META[result.finalCategory].label}) to the shared Firebase Database for Admin review & export.`
+        );
+      } else {
+        showToast(
+          `Could not save to shared Database: ${res.error || 'Please publish updated firestore.rules in Firebase Console.'}`
+        );
+      }
+    } finally {
+      setIsSavingToDatabase(false);
+    }
+  };
+
+  const handleDeleteHistoryItem = async (id: string) => {
+    if (isSignedIn && user?.uid) {
+      setCloudHistory((prev) => prev.filter((item) => item.id !== id));
+      const res = await deleteUserCloudHistoryItem(user.uid, id);
+      if (res.ok) {
+        showToast('Calculation deleted from your private cloud History.');
+      } else {
+        void refreshCloudHistory(user.uid);
+        showToast(res.error || 'Could not delete record from cloud History.');
+      }
     } else {
+      setLocalHistory((prev) => prev.filter((item) => item.id !== id));
+      showToast('Calculation deleted from local history.');
+    }
+  };
+
+  const handleClearHistory = async () => {
+    if (isSignedIn && user?.uid) {
+      const ids = cloudHistory.map((item) => item.id);
+      setCloudHistory([]);
+      const res = await clearUserCloudHistory(user.uid, ids);
+      if (res.ok) {
+        showToast('All private cloud history cleared.');
+      } else {
+        void refreshCloudHistory(user.uid);
+        showToast(res.error || 'Could not clear cloud History.');
+      }
+    } else {
+      setLocalHistory([]);
+      showToast('All local saved history cleared.');
+    }
+  };
+
+  const handleImportLocalToCloud = async () => {
+    if (!user?.uid || localHistory.length === 0) return;
+    const res = await importLocalHistoryToCloud(user.uid, localHistory);
+    if (res.ok) {
+      setLocalHistory([]);
+      await refreshCloudHistory(user.uid);
       showToast(
-        `Verified: ${CATEGORY_META[result.finalCategory].label} (${result.equipmentType}, Annex II Table ${result.activeTableId}) — not saved to history.`
+        `Imported ${res.importedCount} local ${res.importedCount === 1 ? 'calculation' : 'calculations'} into your private cloud History.`
       );
+    } else {
+      showToast(res.error || 'Could not import local calculations to cloud.');
     }
   };
 
@@ -314,6 +428,7 @@ export default function App() {
   };
 
   const handleLoadFromHistory = (item: SavedCalculation) => {
+    userEditedInputRef.current = true;
     setInput(item.input);
     setActiveTab('calculator');
     setChangeNote(
@@ -322,6 +437,17 @@ export default function App() {
       ).toLocaleDateString()}) → ${CATEGORY_META[item.result.finalCategory].label} (${item.result.equipmentType}, Table ${item.result.activeTableId}).`
     );
     triggerHighlight();
+  };
+
+  const handleLoadFromDatabase = (record: SharedDatabaseRecord) => {
+    userEditedInputRef.current = true;
+    setInput(record.input);
+    setActiveTab('calculator');
+    setChangeNote(
+      `Loaded shared database record "${record.projectName}" submitted by ${record.submittedByName} (${record.submittedByEmail}) → ${CATEGORY_META[record.result.finalCategory].label} (${record.result.equipmentType}, Table ${record.result.activeTableId}).`
+    );
+    triggerHighlight();
+    showToast(`Loaded "${record.projectName}" into the Calculator workspace.`);
   };
 
   const handleApplyAnnexJFromRef = (dn: number, approxId: number) => {
@@ -369,8 +495,8 @@ export default function App() {
                 {
                   id: 'history',
                   label:
-                    history.length > 0
-                      ? `Saved History (${history.length})`
+                    activeHistory.length > 0
+                      ? `Saved History (${activeHistory.length})`
                       : 'Saved History',
                 },
                 { id: 'reference', label: 'Reference Tables' },
@@ -403,8 +529,34 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Help & Export PDF Actions */}
+          {/* Zone 3: Designer Sign-In, Help & Export PDF Actions */}
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                isSignedIn
+                  ? 'text-emerald-100 bg-emerald-600/30 hover:bg-emerald-600/45 border-emerald-300/40'
+                  : 'text-white bg-white/10 hover:bg-white/20 border-white/25'
+              }`}
+              title={
+                isSignedIn
+                  ? `Signed in as ${user?.email} — click to view account or sign out`
+                  : 'Sign in or create a Designer account to keep your personal Saved History synced in the cloud'
+              }
+            >
+              {isSignedIn ? (
+                <>
+                  <UserIcon className="w-3.5 h-3.5 text-emerald-300" />
+                  <span className="max-w-[110px] truncate">{userDisplayName || 'Account'}</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Sign In</span>
+                </>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => setHelpOpen(true)}
@@ -433,7 +585,7 @@ export default function App() {
                 { id: 'calculator', label: 'Calculator' },
                 {
                   id: 'history',
-                  label: `History${history.length > 0 ? ` (${history.length})` : ''}`,
+                  label: `History${activeHistory.length > 0 ? ` (${activeHistory.length})` : ''}`,
                 },
                 { id: 'reference', label: 'References' },
                 { id: 'admin', label: 'Admin' },
@@ -467,8 +619,10 @@ export default function App() {
             highlightResult={highlightResult}
             onUpdateInput={handleUpdateInput}
             onReset={handleReset}
-            onSaveToHistory={handleSaveToHistory}
-            onSubmitWithoutSave={handleSubmitWithoutSave}
+            onSaveToHistory={() => void handleSaveToHistory()}
+            onSaveToDatabase={() => void handleSaveToDatabase()}
+            isSavingToDatabase={isSavingToDatabase}
+            isSignedIn={isSignedIn}
             onPrintPdf={handlePrintPdf}
             onSendEmail={handleSendEmail}
             onOpenDecisionTree={() => {
@@ -480,16 +634,19 @@ export default function App() {
 
         {activeTab === 'history' && (
           <SavedHistoryView
-            history={history}
+            history={activeHistory}
+            isSignedIn={isSignedIn}
+            userEmail={user?.email}
+            isLoadingHistory={isLoadingCloudHistory}
+            localImportCount={isSignedIn ? localHistory.length : 0}
+            onOpenSignIn={() => setAuthModalOpen(true)}
+            onImportLocalToCloud={() => void handleImportLocalToCloud()}
+            onRefreshCloudHistory={
+              user?.uid ? () => void refreshCloudHistory(user.uid) : undefined
+            }
             onLoadCalculation={handleLoadFromHistory}
-            onDeleteCalculation={(id) => {
-              setHistory((prev) => prev.filter((item) => item.id !== id));
-              showToast('Calculation deleted from history.');
-            }}
-            onClearHistory={() => {
-              setHistory([]);
-              showToast('All saved history cleared.');
-            }}
+            onDeleteCalculation={(id) => void handleDeleteHistoryItem(id)}
+            onClearHistory={() => void handleClearHistory()}
             onGoToCalculator={() => setActiveTab('calculator')}
           />
         )}
@@ -517,6 +674,7 @@ export default function App() {
             cloudMeta={configCloudMeta}
             onSaveConfigToCloud={handleSaveConfigToCloud}
             onApplyDefaultsToCalculator={handleApplyDefaultsToCalculator}
+            onLoadFromDatabase={handleLoadFromDatabase}
             onShowToast={(msg) => showToast(msg)}
           />
         )}
@@ -547,6 +705,13 @@ export default function App() {
         onClose={() => setHelpOpen(false)}
         onLoadExample={handleLoadHelpExample}
         onShowToast={(msg) => showToast(msg)}
+      />
+
+      {/* DESIGNER / USER EMAIL & PASSWORD SIGN-IN MODAL */}
+      <DesignerAuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccessToast={(msg) => showToast(msg)}
       />
 
       {/* TOAST NOTIFICATION (with optional Copy Email Text button) */}

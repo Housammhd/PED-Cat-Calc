@@ -125,6 +125,35 @@ export interface SavedCalculation {
   result: CalculationResult;
 }
 
+export type SharedCalculationStatus =
+  | 'submitted'
+  | 'reviewed'
+  | 'approved'
+  | 'archived';
+
+export interface SharedDatabaseRecord {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  projectName: string;
+  submittedByUid: string;
+  submittedByEmail: string;
+  submittedByName: string;
+  status: SharedCalculationStatus;
+  adminNotes: string;
+  input: CalculatorInput;
+  result: CalculationResult;
+}
+
+export interface DesignerProfile {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: string;
+  createdAt: string;
+  lastLoginAt: string;
+}
+
 export interface AppConfig {
   applications: ApplicationOption[];
   refrigerants: RefrigerantOption[];

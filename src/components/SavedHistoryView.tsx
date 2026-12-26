@@ -2,12 +2,17 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   BookOpen,
+  Cloud,
   Download,
   FileJson,
   FileSpreadsheet,
+  FolderOpen,
+  Loader2,
+  LogIn,
+  RefreshCw,
   Search,
   Trash2,
-  FolderOpen,
+  UploadCloud,
 } from 'lucide-react';
 import { CATEGORY_META } from '../data/defaults';
 import { AnnexTableId, EquipmentType, PedCategory, SavedCalculation } from '../types/ped';
@@ -15,6 +20,13 @@ import { PedClauseFloatingWindow } from './PedClauseFloatingWindow';
 
 interface SavedHistoryViewProps {
   history: SavedCalculation[];
+  isSignedIn: boolean;
+  userEmail?: string | null;
+  isLoadingHistory?: boolean;
+  localImportCount?: number;
+  onOpenSignIn: () => void;
+  onImportLocalToCloud?: () => void;
+  onRefreshCloudHistory?: () => void;
   onLoadCalculation: (item: SavedCalculation) => void;
   onDeleteCalculation: (id: string) => void;
   onClearHistory: () => void;
@@ -23,6 +35,13 @@ interface SavedHistoryViewProps {
 
 export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
   history,
+  isSignedIn,
+  userEmail,
+  isLoadingHistory = false,
+  localImportCount = 0,
+  onOpenSignIn,
+  onImportLocalToCloud,
+  onRefreshCloudHistory,
   onLoadCalculation,
   onDeleteCalculation,
   onClearHistory,
@@ -141,10 +160,13 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
       <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5">
         <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
           <div>
-            <h1 className="text-lg font-bold text-[#003366]">Saved Calculation History</h1>
+            <h1 className="text-lg font-bold text-[#003366]">
+              {isSignedIn ? 'My Private Saved History' : 'Saved Calculation History'}
+            </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Locally persisted heat exchanger classifications ({history.length} saved{' '}
-              {history.length === 1 ? 'record' : 'records'}).
+              {isSignedIn
+                ? `Private Firebase Cloud history for ${userEmail} (${history.length} saved ${history.length === 1 ? 'record' : 'records'}) — separate from shared "Save to Database".`
+                : `Stored locally in this browser (${history.length} saved ${history.length === 1 ? 'record' : 'records'}).`}
             </p>
           </div>
 
@@ -204,6 +226,56 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
           </div>
         </div>
 
+        {/* Private Cloud Sync vs Guest Local Banner */}
+        {isSignedIn ? (
+          <div className="mt-4 p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-emerald-900">
+              <Cloud className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>
+                Private Cloud Sync active for{' '}
+                <strong className="font-mono">{userEmail}</strong>. Only you can view or edit your personal History.
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {localImportCount > 0 && onImportLocalToCloud && (
+                <button
+                  type="button"
+                  onClick={onImportLocalToCloud}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#003366] text-white font-semibold hover:bg-[#0b3d70] cursor-pointer"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  Import {localImportCount} local {localImportCount === 1 ? 'record' : 'records'} to Cloud
+                </button>
+              )}
+              {onRefreshCloudHistory && (
+                <button
+                  type="button"
+                  disabled={isLoadingHistory}
+                  onClick={onRefreshCloudHistory}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white border border-emerald-300 text-emerald-900 font-semibold hover:bg-emerald-50 disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingHistory ? 'animate-spin' : ''}`} />
+                  Sync Now
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 p-3 rounded-lg bg-[#f2f6fb] border border-[#003366]/15 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="text-slate-700">
+              <strong className="text-[#003366]">Guest Mode (Browser-Only):</strong> Sign in with your email and password to save your own private History to the cloud across devices.
+            </div>
+            <button
+              type="button"
+              onClick={onOpenSignIn}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#003366] text-white font-semibold hover:bg-[#0b3d70] whitespace-nowrap cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              Designer Sign-In
+            </button>
+          </div>
+        )}
+
         {/* Search & Category Filter Toolbar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 py-4">
           <div className="relative flex-1 max-w-md">
@@ -246,13 +318,20 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
         </div>
 
         {/* History Table or Empty State */}
-        {history.length === 0 ? (
+        {isLoadingHistory ? (
+          <div className="py-14 px-6 text-center border border-slate-200 rounded-xl bg-slate-50/40 flex flex-col items-center gap-2 text-xs text-slate-600">
+            <Loader2 className="w-6 h-6 animate-spin text-[#003366]" />
+            <span>Loading your private cloud history…</span>
+          </div>
+        ) : history.length === 0 ? (
           <div className="py-14 px-6 text-center border border-dashed border-slate-300 rounded-xl bg-slate-50/50">
             <FolderOpen className="w-10 h-10 text-slate-400 mx-auto mb-3" />
             <h2 className="text-sm font-bold text-slate-800">No saved calculations yet</h2>
             <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
               Configure a heat exchanger in the Calculator tab and click{' '}
-              <strong>Submit (Save to History)</strong> to archive classification snapshots locally.
+              <strong>Submit (Save to History)</strong> to archive classification snapshots{' '}
+              {isSignedIn ? 'privately in your cloud account' : 'locally in this browser'}. Use{' '}
+              <strong>Save to Database</strong> when submitting to the shared engineering database.
             </p>
             <button
               type="button"
@@ -378,7 +457,8 @@ export const SavedHistoryView: React.FC<SavedHistoryViewProps> = ({
       {history.length > 0 && (
         <div className="flex items-center justify-between text-xs text-slate-500 px-1">
           <span>
-            Showing {filtered.length} of {history.length} saved calculations stored in browser localStorage.
+            Showing {filtered.length} of {history.length} saved calculations stored{' '}
+            {isSignedIn ? `privately in Firebase Cloud (${userEmail})` : 'in browser localStorage'}.
           </span>
           <span className="inline-flex items-center gap-1">
             <Download className="w-3.5 h-3.5" /> CSV &amp; JSON export reflect active filters.

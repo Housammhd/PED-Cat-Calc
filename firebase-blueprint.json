@@ -5,58 +5,29 @@
       "description": "Shared PED Calculator Admin Settings (applications, refrigerants, default calculation parameters).",
       "type": "object",
       "properties": {
-        "applications": {
-          "type": "array",
-          "description": "List of configurable refrigeration/pressure applications."
-        },
-        "refrigerants": {
-          "type": "array",
-          "description": "List of refrigerants and PED fluid group classifications."
-        },
-        "defaults": {
-          "type": "object",
-          "description": "Default calculator input values applied on startup or via Apply Defaults."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "ISO timestamp of last admin cloud save."
-        },
-        "updatedBy": {
-          "type": "string",
-          "format": "email",
-          "description": "Verified admin email that saved this configuration."
-        }
+        "applications": { "type": "array" },
+        "refrigerants": { "type": "array" },
+        "defaults": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "format": "email" }
       },
       "required": ["applications", "refrigerants", "defaults", "updatedAt", "updatedBy"]
     },
     "HelpBundleDoc": {
       "title": "Localized Help Center Bundle",
-      "description": "Editable Help Center content for one language (en, it, pl, cs), including pictures, custom GIF/video guides, attachments, walkthrough steps, glossary, FAQs, and quizzes.",
+      "description": "Editable Help Center content for one language (en, it, pl, cs).",
       "type": "object",
       "properties": {
-        "lang": {
-          "type": "string",
-          "enum": ["en", "it", "pl", "cs"]
-        },
-        "bundle": {
-          "type": "object",
-          "description": "Complete EditableHelpBundle structure for the language."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedBy": {
-          "type": "string",
-          "format": "email"
-        }
+        "lang": { "type": "string", "enum": ["en", "it", "pl", "cs"] },
+        "bundle": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "format": "email" }
       },
       "required": ["lang", "bundle", "updatedAt", "updatedBy"]
     },
     "HelpMediaMeta": {
       "title": "Chunked Media Asset Metadata",
-      "description": "Fallback metadata for large files uploaded into chunked Firestore storage when Firebase Storage is unavailable.",
+      "description": "Fallback metadata for large files uploaded into chunked Firestore storage.",
       "type": "object",
       "properties": {
         "fileName": { "type": "string" },
@@ -92,28 +63,98 @@
         "actorEmail": { "type": "string", "format": "email" }
       },
       "required": ["id", "timestamp", "lang", "section", "action", "summary"]
+    },
+    "DesignerProfile": {
+      "title": "Registered Designer Profile",
+      "description": "Profile document for each Email/Password designer account (supports 300+ users).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["designer"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastLoginAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "lastLoginAt"]
+    },
+    "PrivateHistoryRecord": {
+      "title": "User Private Saved Calculation",
+      "description": "Private PED calculation saved to a designer's personal cloud history.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "savedAt": { "type": "string", "format": "date-time" },
+        "projectName": { "type": "string" },
+        "input": { "type": "object" },
+        "result": { "type": "object" }
+      },
+      "required": ["id", "savedAt", "projectName", "input", "result"]
+    },
+    "SharedDatabaseRecord": {
+      "title": "Central Shared Database Calculation",
+      "description": "PED calculation submitted via 'Save to Database' for examination, editing, and multi-format extraction by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "projectName": { "type": "string" },
+        "submittedByUid": { "type": "string" },
+        "submittedByEmail": { "type": "string" },
+        "submittedByName": { "type": "string" },
+        "status": { "type": "string", "enum": ["submitted", "reviewed", "approved", "archived"] },
+        "adminNotes": { "type": "string" },
+        "input": { "type": "object" },
+        "result": { "type": "object" }
+      },
+      "required": [
+        "id",
+        "createdAt",
+        "updatedAt",
+        "projectName",
+        "submittedByUid",
+        "submittedByEmail",
+        "submittedByName",
+        "status",
+        "adminNotes",
+        "input",
+        "result"
+      ]
     }
   },
   "firestore": {
     "appConfig/main": {
       "schema": "AppConfigDoc",
-      "description": "Singleton document storing Admin Settings configuration readable by all visitors and writable only by housamm81@gmail.com."
+      "description": "Singleton Admin Settings document."
     },
     "helpBundles/{lang}": {
       "schema": "HelpBundleDoc",
-      "description": "Per-language Help Center bundle (en, it, pl, cs) readable by all visitors and writable only by housamm81@gmail.com."
+      "description": "Per-language Help Center bundle (en, it, pl, cs)."
     },
     "helpMedia/{mediaId}": {
       "schema": "HelpMediaMeta",
-      "description": "Metadata document for chunked Firestore media fallback."
+      "description": "Metadata for chunked Firestore media fallback."
     },
     "helpMedia/{mediaId}/chunks/{chunkIndex}": {
       "schema": "HelpMediaChunk",
-      "description": "Individual base64 chunks belonging to a chunked media asset."
+      "description": "Base64 slices for chunked Firestore media."
     },
     "helpAuditLogs/{entryId}": {
       "schema": "HelpAuditLog",
-      "description": "Admin activity log readable and writable only by housamm81@gmail.com."
+      "description": "Admin activity log."
+    },
+    "users/{userId}": {
+      "schema": "DesignerProfile",
+      "description": "Designer account profile readable/editable by the owner and listable by Admin."
+    },
+    "users/{userId}/history/{calcId}": {
+      "schema": "PrivateHistoryRecord",
+      "description": "Private Saved History strictly scoped to the signed-in designer."
+    },
+    "sharedCalculations/{calcId}": {
+      "schema": "SharedDatabaseRecord",
+      "description": "Shared central engineering database populated by 'Save to Database' and managed/edited/extracted by Admin."
     }
   }
 }

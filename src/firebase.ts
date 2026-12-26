@@ -1,8 +1,10 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
+  initializeFirestore,
   getFirestore,
   doc,
   getDocFromServer,
+  type Firestore,
 } from 'firebase/firestore';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getStorage } from 'firebase/storage';
@@ -21,7 +23,18 @@ export const firebaseConfig = {
 };
 
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+
+function initFirestoreSafe(): Firestore {
+  try {
+    return initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true,
+    });
+  } catch {
+    return getFirestore(app);
+  }
+}
+
+export const db = initFirestoreSafe();
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
@@ -108,7 +121,7 @@ export function formatFriendlyFirebaseError(error: unknown): string {
 
   const lower = extracted.toLowerCase();
   if (lower.includes('permission-denied') || lower.includes('missing or insufficient permissions')) {
-    return 'Permission denied by Firebase security rules. Publish firestore.rules / storage.rules in Firebase Console for project "ped-cat-calc" and verify you are signed in as housamm81@gmail.com.';
+    return 'Permission denied by Firebase security rules. Publish the latest firestore.rules / storage.rules in Firebase Console for project "ped-cat-calc".';
   }
   if (lower.includes('unauthorized-domain')) {
     return 'This domain is not yet in Firebase Authentication → Settings → Authorized domains. Add this host (and housammhd.github.io) in Firebase Console.';
@@ -120,7 +133,22 @@ export function formatFriendlyFirebaseError(error: unknown): string {
     return 'Browser blocked the Google Sign-In popup. Allow popups for this site and try again.';
   }
   if (lower.includes('operation-not-allowed')) {
-    return 'Google Sign-In provider is not enabled yet. Enable Google under Firebase Console → Authentication → Sign-in method.';
+    return 'This sign-in method is not enabled yet. Enable Google and Email/Password under Firebase Console → Authentication → Sign-in method.';
+  }
+  if (lower.includes('invalid-credential') || lower.includes('wrong-password') || lower.includes('user-not-found')) {
+    return 'Invalid email address or password. Check your credentials or use "Forgot password?" to reset.';
+  }
+  if (lower.includes('email-already-in-use')) {
+    return 'An account with this email already exists. Switch to "Sign In" or reset your password.';
+  }
+  if (lower.includes('weak-password')) {
+    return 'Password is too weak. Please choose at least 6 characters.';
+  }
+  if (lower.includes('invalid-email')) {
+    return 'Please enter a valid email address.';
+  }
+  if (lower.includes('too-many-requests')) {
+    return 'Too many failed attempts. Please wait a minute and try again.';
   }
   if (lower.includes('client is offline') || lower.includes('unavailable')) {
     return 'Could not reach Cloud Firestore. Verify Firestore Database is created in Firebase Console and check your network connection.';
@@ -131,20 +159,17 @@ export function formatFriendlyFirebaseError(error: unknown): string {
   return extracted;
 }
 
-let connectionTested = false;
-
-export async function testConnection(): Promise<boolean> {
-  if (connectionTested) return true;
-  connectionTested = true;
+export async function testConnection(): Promise<{
+  connected: boolean;
+  reason?: string;
+}> {
   try {
     await getDocFromServer(doc(db, 'appConfig', 'main'));
-    return true;
+    return { connected: true };
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration for project ped-cat-calc.');
-    }
-    return false;
+    return {
+      connected: false,
+      reason: formatFriendlyFirebaseError(error),
+    };
   }
 }
-
-void testConnection();

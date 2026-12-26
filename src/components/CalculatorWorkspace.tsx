@@ -7,11 +7,12 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Database,
   GitBranch,
   Info,
+  Loader2,
   Mail,
   Printer,
-  RefreshCw,
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -37,7 +38,9 @@ interface CalculatorWorkspaceProps {
   onUpdateInput: (patch: Partial<CalculatorInput>) => void;
   onReset: () => void;
   onSaveToHistory: () => void;
-  onSubmitWithoutSave: () => void;
+  onSaveToDatabase: () => void;
+  isSavingToDatabase?: boolean;
+  isSignedIn?: boolean;
   onPrintPdf: () => void;
   onSendEmail: (recipientEmail: string) => void;
   onOpenDecisionTree?: () => void;
@@ -100,7 +103,9 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
   onUpdateInput,
   onReset,
   onSaveToHistory,
-  onSubmitWithoutSave,
+  onSaveToDatabase,
+  isSavingToDatabase = false,
+  isSignedIn = false,
   onPrintPdf,
   onSendEmail,
   onOpenDecisionTree,
@@ -1054,6 +1059,11 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
             <button
               type="button"
               onClick={onSaveToHistory}
+              title={
+                isSignedIn
+                  ? 'Save privately to your signed-in Designer History in Firebase Cloud'
+                  : 'Save privately to your local browser History (sign in to sync across devices)'
+              }
               className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <BookmarkCheck className="w-4 h-4" />
@@ -1062,11 +1072,17 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
 
             <button
               type="button"
-              onClick={onSubmitWithoutSave}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#003366] bg-white border border-[#003366] hover:bg-[#f2f6fb] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              disabled={isSavingToDatabase}
+              onClick={onSaveToDatabase}
+              title="Submit this calculation to the shared Firebase Database for Admin review, editing, and export"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#003366] bg-[#e6eef7] border border-[#003366] hover:bg-[#003366] hover:text-white disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RefreshCw className="w-4 h-4" />
-              Submit (Without Save)
+              {isSavingToDatabase ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Database className="w-4 h-4" />
+              )}
+              {isSavingToDatabase ? 'Saving to Database…' : 'Save to Database'}
             </button>
 
             <button

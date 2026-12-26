@@ -267,7 +267,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                         ),
                       });
                     }}
-                    placeholder="8-digit SAP number (e.g. 12345678)"
+                    placeholder="8-digit SAP number (e.g. 10291111)"
                     className={`w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border rounded-md text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-1 ${
                       (input.sapCode ?? '').length > 0 &&
                       (input.sapCode ?? '').length < 8

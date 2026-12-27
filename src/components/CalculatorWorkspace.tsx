@@ -46,8 +46,11 @@ interface CalculatorWorkspaceProps {
   onSaveToDatabase: () => void;
   isSavingToDatabase?: boolean;
   isSignedIn?: boolean;
+  signedInEmail?: string | null;
+  isPreparingEmail?: boolean;
+  onOpenSignIn?: () => void;
   onPrintPdf: () => void;
-  onSendEmail: (recipientEmail: string) => void;
+  onSendEmail: (recipientEmail: string, usedSignedInFallback: boolean) => void;
   onOpenDecisionTree?: () => void;
 }
 
@@ -111,6 +114,9 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
   onSaveToDatabase,
   isSavingToDatabase = false,
   isSignedIn = false,
+  signedInEmail = null,
+  isPreparingEmail = false,
+  onOpenSignIn,
   onPrintPdf,
   onSendEmail,
   onOpenDecisionTree,
@@ -140,17 +146,20 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
   const handleEmailSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = emailAddress.trim();
+    const fallbackEmail = (signedInEmail ?? '').trim();
+    const targetEmail = trimmed || fallbackEmail;
+    const usedSignedInFallback = !trimmed && Boolean(fallbackEmail);
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!trimmed) {
-      setEmailError('Please enter a recipient email address.');
+    if (!targetEmail) {
+      setEmailError('Enter a recipient email address, or sign in to send to your account email.');
       return;
     }
-    if (!emailRegex.test(trimmed)) {
+    if (!emailRegex.test(targetEmail)) {
       setEmailError('Please enter a valid email address (e.g. engineer@company.com).');
       return;
     }
     setEmailError('');
-    onSendEmail(trimmed);
+    onSendEmail(targetEmail, usedSignedInFallback);
   };
 
   const vesselXForChart =
@@ -1171,7 +1180,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
           {/* Inline Send Email Form */}
           <form
             onSubmit={handleEmailSubmit}
-            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto lg:min-w-[390px]"
+            className="flex flex-col sm:flex-row items-stretch sm:items-start gap-2 w-full lg:w-auto lg:min-w-[400px]"
             noValidate
           >
             <div className="flex-1 min-w-0">
@@ -1186,24 +1195,59 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                   setEmailAddress(e.target.value);
                   if (emailError) setEmailError('');
                 }}
-                placeholder="Enter recipient email address..."
+                placeholder={
+                  signedInEmail
+                    ? `Blank → ${signedInEmail}`
+                    : 'Enter recipient email address...'
+                }
+                title={
+                  signedInEmail
+                    ? `Leave blank to send the PDF results to your signed-in email (${signedInEmail})`
+                    : 'Enter a recipient email address or sign in'
+                }
                 className={`w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 ${
                   emailError
                     ? 'border-red-400 focus:border-red-500 focus:ring-red-500'
                     : 'border-slate-300 focus:border-[#003366] focus:ring-[#003366]'
                 }`}
               />
-              {emailError && (
-                <p className="text-[11px] text-red-600 mt-1">{emailError}</p>
-              )}
+              {emailError ? (
+                <p className="text-[11px] text-red-600 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span>{emailError}</span>
+                  {!signedInEmail && onOpenSignIn && (
+                    <button
+                      type="button"
+                      onClick={onOpenSignIn}
+                      className="font-semibold text-[#003366] underline cursor-pointer"
+                    >
+                      Sign In
+                    </button>
+                  )}
+                </p>
+              ) : signedInEmail && !emailAddress.trim() ? (
+                <p className="text-[11px] text-slate-500 mt-1 truncate">
+                  Defaults to signed-in email:{' '}
+                  <span className="font-mono text-[#003366]">{signedInEmail}</span>
+                </p>
+              ) : null}
             </div>
 
             <button
               type="submit"
-              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0b3d70] hover:bg-[#003366] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              disabled={isPreparingEmail}
+              title={
+                signedInEmail && !emailAddress.trim()
+                  ? `Generate 1-page PDF report and email to ${signedInEmail}`
+                  : 'Generate 1-page PDF report and prepare email with PDF attached'
+              }
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0b3d70] hover:bg-[#003366] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Mail className="w-4 h-4" />
-              Send Email
+              {isPreparingEmail ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Mail className="w-4 h-4" />
+              )}
+              {isPreparingEmail ? 'Preparing PDF…' : 'Send Email'}
             </button>
           </form>
         </div>

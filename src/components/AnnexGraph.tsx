@@ -1137,3 +1137,177 @@ export const AnnexGraph: React.FC<AnnexGraphProps> = ({
     </div>
   );
 };
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+/**
+ * Generates standalone SVG markup for any PED Annex II table diagram
+ * so it can be rasterized into the single-page A4 PDF report with pixel accuracy.
+ */
+export function buildAnnexGraphSvgMarkup(params: {
+  tableId: AnnexTableId;
+  psBar: number;
+  xValue: number;
+  xLabelShort: string;
+}): { svg: string; width: number; height: number } {
+  const { tableId, psBar, xValue, xLabelShort } = params;
+  const meta = getTableMeta(tableId);
+  const geom = getTableGeometry(tableId);
+
+  const width = 620;
+  const height = 295;
+  const padLeft = 58;
+  const padRight = 22;
+  const padTop = 14;
+  const padBottom = 40;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const logXMin = Math.log10(geom.xMin);
+  const logXMax = Math.log10(geom.xMax);
+  const logYMin = Math.log10(Y_MIN);
+  const logYMax = Math.log10(Y_MAX);
+
+  const toSvgX = (x: number) => {
+    const clamped = Math.max(geom.xMin, Math.min(geom.xMax, x));
+    return padLeft + ((Math.log10(clamped) - logXMin) / (logXMax - logXMin)) * plotW;
+  };
+  const toSvgY = (y: number) => {
+    const clamped = Math.max(Y_MIN, Math.min(Y_MAX, y));
+    return padTop + (1 - (Math.log10(clamped) - logYMin) / (logYMax - logYMin)) * plotH;
+  };
+
+  const safeX = Math.max(0.001, xValue);
+  const safePs = Math.max(0.001, psBar);
+  const pointCategory = evaluateTablePoint(tableId, safePs, safeX);
+  const catMeta = CATEGORY_META[pointCategory];
+
+  const isClampedX = safeX < geom.xMin || safeX > geom.xMax;
+  const isClampedY = safePs < Y_MIN || safePs > Y_MAX;
+
+  const dotX = toSvgX(safeX);
+  const dotY = toSvgY(safePs);
+
+  const productVal = safePs * safeX;
+  const productLabel =
+    meta.equipment === 'PIPING'
+      ? `PS·DN = ${productVal.toFixed(0)} bar·mm`
+      : `PS·${xLabelShort} = ${productVal.toFixed(1)} bar·L`;
+
+  const tooltipW = 184;
+  const tooltipH = isClampedX || isClampedY ? 74 : 62;
+  const tooltipX =
+    dotX + 16 + tooltipW > padLeft + plotW
+      ? Math.max(padLeft + 6, dotX - tooltipW - 14)
+      : dotX + 14;
+  const tooltipY =
+    dotY - tooltipH - 10 < padTop
+      ? Math.min(padTop + plotH - tooltipH - 6, dotY + 14)
+      : dotY - tooltipH - 10;
+
+  const fontSans = 'Helvetica, Arial, sans-serif';
+  const fontMono = 'Courier New, monospace';
+
+  const polygonsSvg = geom.zones
+    .map((zone) => {
+      const polyStr = zone.points
+        .map(([px, py]) => `${toSvgX(px).toFixed(1)},${toSvgY(py).toFixed(1)}`)
+        .join(' ');
+      return `<polygon points="${polyStr}" fill="${CATEGORY_META[zone.category].graphFill}" stroke="#0f3557" stroke-width="1.1" stroke-linejoin="round" />`;
+    })
+    .join('');
+
+  const gridXSvg = geom.xTicks
+    .map((t) => {
+      const sx = toSvgX(t.value).toFixed(1);
+      return `<line x1="${sx}" y1="${padTop}" x2="${sx}" y2="${padTop + plotH}" stroke="#003366" stroke-opacity="0.1" stroke-width="0.8" />`;
+    })
+    .join('');
+
+  const gridYSvg = Y_TICKS.map((t) => {
+    const sy = toSvgY(t.value).toFixed(1);
+    const opacity = t.value === 0.5 ? '0.55' : '0.1';
+    const sw = t.value === 0.5 ? '1.2' : '0.8';
+    return `<line x1="${padLeft}" y1="${sy}" x2="${padLeft + plotW}" y2="${sy}" stroke="#003366" stroke-opacity="${opacity}" stroke-width="${sw}" />`;
+  }).join('');
+
+  const extraLinesSvg = geom.extraLines
+    .map(
+      ([p1, p2]) =>
+        `<line x1="${toSvgX(p1[0]).toFixed(1)}" y1="${toSvgY(p1[1]).toFixed(1)}" x2="${toSvgX(p2[0]).toFixed(1)}" y2="${toSvgY(p2[1]).toFixed(1)}" stroke="#0f3557" stroke-width="1.1" />`
+    )
+    .join('');
+
+  const zoneLabelsSvg = geom.zoneLabels
+    .map(
+      (lbl) =>
+        `<text x="${toSvgX(lbl.x).toFixed(1)}" y="${toSvgY(lbl.y).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="${fontSans}" font-size="${lbl.text === 'Art. 4.3' ? '11' : '14'}" font-weight="700" fill="${CATEGORY_META[lbl.category].graphStroke}">${escapeXml(lbl.text)}</text>`
+    )
+    .join('');
+
+  const diagonalsSvg = geom.diagonals
+    .map((d) => {
+      const x1 = toSvgX(d.p1[0]);
+      const y1 = toSvgY(d.p1[1]);
+      const x2 = toSvgX(d.p2[0]);
+      const y2 = toSvgY(d.p2[1]);
+      const lx = x1 + (x2 - x1) * d.t;
+      const ly = y1 + (y2 - y1) * d.t;
+      const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+      return `<text x="${lx.toFixed(1)}" y="${(ly + (d.dy ?? -4)).toFixed(1)}" text-anchor="middle" font-size="8.8" font-weight="600" font-family="${fontMono}" fill="#0b3d70" transform="rotate(${angle.toFixed(1)}, ${lx.toFixed(1)}, ${ly.toFixed(1)})">${escapeXml(d.text)}</text>`;
+    })
+    .join('');
+
+  const xTicksSvg = geom.xTicks
+    .map((t) => {
+      const sx = toSvgX(t.value).toFixed(1);
+      return `<line x1="${sx}" y1="${padTop + plotH}" x2="${sx}" y2="${padTop + plotH + 4}" stroke="#003366" stroke-width="1" /><text x="${sx}" y="${padTop + plotH + 16}" text-anchor="middle" font-size="9.5" font-family="${fontMono}" fill="#334155">${escapeXml(t.label)}</text>`;
+    })
+    .join('');
+
+  const yTicksSvg = Y_TICKS.map((t) => {
+    const sy = toSvgY(t.value);
+    return `<line x1="${padLeft - 4}" y1="${sy.toFixed(1)}" x2="${padLeft}" y2="${sy.toFixed(1)}" stroke="#003366" stroke-width="1" /><text x="${padLeft - 8}" y="${(sy + 3.2).toFixed(1)}" text-anchor="end" font-size="9.5" font-family="${fontMono}" fill="#334155">${escapeXml(t.label)}</text>`;
+  }).join('');
+
+  const clampedNoteSvg =
+    isClampedX || isClampedY
+      ? `<text x="${(tooltipX + 10).toFixed(1)}" y="${(tooltipY + 64).toFixed(1)}" font-family="${fontSans}" font-size="8.8" fill="#fde68a">Plot marker clamped to axis bounds</text>`
+      : '';
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+    <rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff" />
+    <rect x="${padLeft}" y="${padTop}" width="${plotW}" height="${plotH}" fill="#ffffff" />
+    <rect x="${padLeft}" y="${toSvgY(0.5).toFixed(1)}" width="${plotW}" height="${(toSvgY(Y_MIN) - toSvgY(0.5)).toFixed(1)}" fill="#f1f5f9" />
+    ${polygonsSvg}
+    ${gridXSvg}
+    ${gridYSvg}
+    ${extraLinesSvg}
+    <text x="${(padLeft + plotW / 2).toFixed(1)}" y="${((toSvgY(0.5) + toSvgY(Y_MIN)) / 2 + 3.5).toFixed(1)}" text-anchor="middle" font-family="${fontSans}" font-size="10" fill="#475569" font-weight="500">PS ≤ 0.5 bar — Not submitted to PED</text>
+    ${zoneLabelsSvg}
+    ${diagonalsSvg}
+    <rect x="${padLeft}" y="${padTop}" width="${plotW}" height="${plotH}" fill="none" stroke="#003366" stroke-width="1.4" />
+    ${xTicksSvg}
+    ${yTicksSvg}
+    <text x="${(padLeft + plotW / 2).toFixed(1)}" y="${height - 7}" text-anchor="middle" font-family="${fontSans}" font-size="11" font-weight="700" fill="#003366">${escapeXml(meta.xAxisLabel)}</text>
+    <text x="15" y="${(padTop + plotH / 2).toFixed(1)}" text-anchor="middle" font-family="${fontSans}" font-size="11" font-weight="700" fill="#003366" transform="rotate(-90, 15, ${(padTop + plotH / 2).toFixed(1)})">Max Allowable Pressure PS [bar]</text>
+    <line x1="${padLeft}" y1="${dotY.toFixed(1)}" x2="${dotX.toFixed(1)}" y2="${dotY.toFixed(1)}" stroke="${catMeta.dotColor}" stroke-width="1.3" stroke-dasharray="4 3" />
+    <line x1="${dotX.toFixed(1)}" y1="${dotY.toFixed(1)}" x2="${dotX.toFixed(1)}" y2="${padTop + plotH}" stroke="${catMeta.dotColor}" stroke-width="1.3" stroke-dasharray="4 3" />
+    <circle cx="${dotX.toFixed(1)}" cy="${dotY.toFixed(1)}" r="9" fill="${catMeta.dotColor}" fill-opacity="0.22" />
+    <circle cx="${dotX.toFixed(1)}" cy="${dotY.toFixed(1)}" r="5" fill="${catMeta.dotColor}" stroke="#ffffff" stroke-width="2" />
+    <rect x="${tooltipX.toFixed(1)}" y="${tooltipY.toFixed(1)}" width="${tooltipW}" height="${tooltipH}" rx="6" fill="#002b54" fill-opacity="0.95" />
+    <text x="${(tooltipX + 10).toFixed(1)}" y="${(tooltipY + 17).toFixed(1)}" font-size="10.2" font-family="${fontMono}" font-weight="600" fill="#ffffff">${escapeXml(`PS = ${safePs.toFixed(1)} bar`)}</text>
+    <text x="${(tooltipX + 10).toFixed(1)}" y="${(tooltipY + 33).toFixed(1)}" font-size="10.2" font-family="${fontMono}" font-weight="500" fill="#dbeafe">${escapeXml(`${xLabelShort} = ${meta.equipment === 'PIPING' ? safeX.toFixed(1) : safeX.toFixed(2)} ${meta.xAxisUnit}`)}</text>
+    <text x="${(tooltipX + 10).toFixed(1)}" y="${(tooltipY + 49).toFixed(1)}" font-size="10.2" font-family="${fontMono}" font-weight="600" fill="#93c5fd">${escapeXml(productLabel)}</text>
+    ${clampedNoteSvg}
+  </svg>`;
+
+  return { svg, width, height };
+}

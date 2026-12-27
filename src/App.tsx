@@ -17,6 +17,7 @@ import {
 import { AdminSettingsView } from './components/AdminSettingsView';
 import { CalculatorWorkspace } from './components/CalculatorWorkspace';
 import { DesignerAuthModal } from './components/DesignerAuthModal';
+import { EmailReportModal } from './components/EmailReportModal';
 import { HelpCenterModal } from './components/HelpCenterModal';
 import { PrintReportSheet } from './components/PrintReportSheet';
 import { ReferenceTablesView, RefSubTab } from './components/ReferenceTablesView';
@@ -57,6 +58,10 @@ import {
   calculatePedClassification,
   describeInputChange,
 } from './utils/pedCalculator';
+import {
+  GeneratedPdfReport,
+  generatePedReportPdf,
+} from './utils/pdfReportGenerator';
 
 interface ToastState {
   message: string;
@@ -128,6 +133,14 @@ export default function App() {
   const [cloudHistory, setCloudHistory] = useState<SavedCalculation[]>([]);
   const [isLoadingCloudHistory, setIsLoadingCloudHistory] = useState(false);
   const [isSavingToDatabase, setIsSavingToDatabase] = useState(false);
+  const [isPreparingEmail, setIsPreparingEmail] = useState(false);
+  const [emailModalState, setEmailModalState] = useState<{
+    recipientEmail: string;
+    usedSignedInFallback: boolean;
+    subject: string;
+    body: string;
+    pdfReport: GeneratedPdfReport;
+  } | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const activeHistory = isSignedIn ? cloudHistory : localHistory;
@@ -417,28 +430,35 @@ export default function App() {
     window.print();
   };
 
-  const handleSendEmail = (recipientEmail: string) => {
+  const handleSendEmail = async (
+    recipientEmail: string,
+    usedSignedInFallback: boolean
+  ) => {
     const projectLabel =
       formatReferenceLabel(input.sapCode, input.customerPartNumber, input.projectName) ||
       `${result.application.label} (${result.refrigerant.label})`;
     const subject = `PED 2014/68/EU Classification Report: ${projectLabel} — ${CATEGORY_META[result.finalCategory].label}`;
     const body = buildPlainTextReport(input, result);
 
-    // Open user's default mail client via hidden anchor (avoiding window.open)
-    const mailtoUrl = `mailto:${encodeURIComponent(
-      recipientEmail
-    )}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    const link = document.createElement('a');
-    link.href = mailtoUrl;
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    showToast(
-      `Email draft prepared for ${recipientEmail}. Need webmail? Copy the formatted report below.`,
-      `Subject: ${subject}\n\n${body}`
-    );
+    setIsPreparingEmail(true);
+    try {
+      const pdfReport = await generatePedReportPdf(input, result);
+      setEmailModalState({
+        recipientEmail,
+        usedSignedInFallback,
+        subject,
+        body,
+        pdfReport,
+      });
+    } catch (err) {
+      console.error('Failed to build PDF report for email:', err);
+      showToast(
+        `Could not generate PDF attachment. You can copy the formatted report below for ${recipientEmail}.`,
+        `To: ${recipientEmail}\nSubject: ${subject}\n\n${body}`
+      );
+    } finally {
+      setIsPreparingEmail(false);
+    }
   };
 
   const handleCopyText = async (text: string) => {
@@ -634,8 +654,13 @@ export default function App() {
             onSaveToDatabase={() => void handleSaveToDatabase()}
             isSavingToDatabase={isSavingToDatabase}
             isSignedIn={isSignedIn}
+            signedInEmail={user?.email ?? null}
+            isPreparingEmail={isPreparingEmail}
+            onOpenSignIn={() => setAuthModalOpen(true)}
             onPrintPdf={handlePrintPdf}
-            onSendEmail={handleSendEmail}
+            onSendEmail={(recipientEmail, usedFallback) =>
+              void handleSendEmail(recipientEmail, usedFallback)
+            }
             onOpenDecisionTree={() => {
               setRefSubTab('flowchart');
               setActiveTab('reference');
@@ -794,6 +819,18 @@ export default function App() {
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         onSuccessToast={(msg) => showToast(msg)}
+      />
+
+      {/* EMAIL RESULTS WITH SINGLE-PAGE PDF ATTACHMENT MODAL */}
+      <EmailReportModal
+        isOpen={Boolean(emailModalState)}
+        recipientEmail={emailModalState?.recipientEmail ?? ''}
+        usedSignedInFallback={Boolean(emailModalState?.usedSignedInFallback)}
+        subject={emailModalState?.subject ?? ''}
+        body={emailModalState?.body ?? ''}
+        pdfReport={emailModalState?.pdfReport ?? null}
+        onClose={() => setEmailModalState(null)}
+        onNotify={(msg) => showToast(msg)}
       />
 
       {/* TOAST NOTIFICATION (positioned above mobile bottom tab bar on phones) */}

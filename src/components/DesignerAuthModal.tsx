@@ -128,25 +128,25 @@ export const DesignerAuthModal: React.FC<DesignerAuthModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+      className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="designer-auth-modal-title"
       onClick={handleClose}
     >
       <div
-        className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-md overflow-hidden"
+        className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-w-md max-h-[94dvh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-[#003366] text-white px-5 py-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <div className="bg-[#003366] text-white px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             {isSignedIn ? (
               <ShieldCheck className="w-5 h-5 text-emerald-300 shrink-0" />
             ) : (
               <UserIcon className="w-5 h-5 text-blue-200 shrink-0" />
             )}
-            <div>
+            <div className="min-w-0">
               <h2 id="designer-auth-modal-title" className="text-sm font-bold">
                 {isSignedIn
                   ? 'Designer Account'
@@ -166,28 +166,28 @@ export const DesignerAuthModal: React.FC<DesignerAuthModalProps> = ({
           <button
             type="button"
             onClick={handleClose}
-            className="p-1 rounded-md text-blue-200 hover:text-white hover:bg-white/10 cursor-pointer"
+            className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-md text-blue-200 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
             aria-label="Close sign-in modal"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Already Signed-In Account Summary */}
         {isSignedIn ? (
-          <div className="p-5 space-y-4">
+          <div className="p-4 sm:p-5 pb-safe space-y-4 overflow-y-auto overscroll-contain">
             <div className="p-4 rounded-xl bg-[#f2f6fb] border border-[#003366]/15 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-medium">Signed in as</span>
-                <span className="font-bold text-[#003366]">{userDisplayName}</span>
+                <span className="text-slate-500 font-medium shrink-0">Signed in as</span>
+                <span className="font-bold text-[#003366] text-right">{userDisplayName}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-medium">Email</span>
-                <span className="font-mono text-slate-800">{user?.email}</span>
+                <span className="text-slate-500 font-medium shrink-0">Email</span>
+                <span className="font-mono text-slate-800 break-all text-right">{user?.email}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-medium">Role</span>
-                <span className="font-semibold text-emerald-700">
+                <span className="text-slate-500 font-medium shrink-0">Role</span>
+                <span className="font-semibold text-emerald-700 text-right">
                   {isAdmin ? 'Administrator (Full Access)' : 'Designer (Private History)'}
                 </span>
               </div>
@@ -204,11 +204,11 @@ export const DesignerAuthModal: React.FC<DesignerAuthModalProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-1">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={handleClose}
-                className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
               >
                 Close
               </button>
@@ -219,7 +219,7 @@ export const DesignerAuthModal: React.FC<DesignerAuthModalProps> = ({
                   onSuccessToast('Signed out of your account.');
                   handleClose();
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Sign Out
@@ -227,7 +227,7 @@ export const DesignerAuthModal: React.FC<DesignerAuthModalProps> = ({
             </div>
           </div>
         ) : (
-          <div className="p-5 space-y-4">
+          <div className="p-4 sm:p-5 pb-safe space-y-4 overflow-y-auto overscroll-contain">
             {/* Mode Switcher Tabs (Sign In vs Create Account) */}
             {mode !== 'reset' && (
               <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-lg border border-slate-200 text-xs font-semibold">
@@ -238,7 +238,7 @@ export const DesignerAuthModal: React.FC<DesignerAuthModalProps> = ({
                     setLocalError(null);
                     clearAuthError();
                   }}
-                  className={`py-2 rounded-md transition-colors cursor-pointer ${
+                  className={`py-2.5 min-h-[40px] rounded-md transition-colors cursor-pointer ${
                     mode === 'signin'
                       ? 'bg-[#003366] text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -253,7 +253,7 @@ export const DesignerAuthModal: React.FC<DesignerAuthModalProps> = ({
                     setLocalError(null);
                     clearAuthError();
                   }}
-                  className={`py-2 rounded-md transition-colors cursor-pointer ${
+                  className={`py-2.5 min-h-[40px] rounded-md transition-colors cursor-pointer ${
                     mode === 'register'
                       ? 'bg-[#003366] text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -334,7 +334,7 @@ export const DesignerAuthModal: React.FC<DesignerAuthModalProps> = ({
                 <button
                   type="submit"
                   disabled={isSigningIn}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
                 >
                   {isSigningIn ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -442,7 +442,7 @@ export const DesignerAuthModal: React.FC<DesignerAuthModalProps> = ({
                 <button
                   type="submit"
                   disabled={isSigningIn}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
                 >
                   {isSigningIn ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -503,14 +503,14 @@ export const DesignerAuthModal: React.FC<DesignerAuthModalProps> = ({
                       setResetSent(false);
                       clearAuthError();
                     }}
-                    className="text-xs font-semibold text-slate-600 hover:text-[#003366] cursor-pointer"
+                    className="py-2 min-h-[40px] text-xs font-semibold text-slate-600 hover:text-[#003366] cursor-pointer"
                   >
                     ← Back to Sign In
                   </button>
                   <button
                     type="submit"
                     disabled={isSigningIn}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] disabled:opacity-60 rounded-lg cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] disabled:opacity-60 rounded-lg cursor-pointer"
                   >
                     {isSigningIn ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -593,7 +593,7 @@ export const PedDecisionFlowchart: React.FC<PedDecisionFlowchartProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <label htmlFor="flowchart-scenario-select" className="text-xs font-medium text-slate-600">
             Path Source:
           </label>
@@ -604,7 +604,7 @@ export const PedDecisionFlowchart: React.FC<PedDecisionFlowchartProps> = ({
               setPreviewScenarioId(e.target.value);
               setSelectedNode(null);
             }}
-            className="px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#003366]/60 rounded-md text-[#003366] focus:outline-none focus:ring-2 focus:ring-[#003366] cursor-pointer"
+            className="w-full sm:w-auto max-w-full min-h-[40px] px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#003366]/60 rounded-md text-[#003366] focus:outline-none focus:ring-2 focus:ring-[#003366] cursor-pointer"
           >
             <option value="live">
               Live Calculator Inputs ({CATEGORY_META[currentResult.finalCategory].shortLabel} ·{' '}
@@ -628,7 +628,7 @@ export const PedDecisionFlowchart: React.FC<PedDecisionFlowchartProps> = ({
                     onApplyToCalculator(activeScenario.patch);
                     setPreviewScenarioId('live');
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[40px] text-xs font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] rounded-md transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" />
                   Apply to Calculator
@@ -640,7 +640,7 @@ export const PedDecisionFlowchart: React.FC<PedDecisionFlowchartProps> = ({
                   setPreviewScenarioId('live');
                   setSelectedNode(null);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[40px] text-xs font-medium text-slate-600 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Back to Live
@@ -651,7 +651,7 @@ export const PedDecisionFlowchart: React.FC<PedDecisionFlowchartProps> = ({
               <button
                 type="button"
                 onClick={onGoToCalculator}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#003366] bg-[#e6eef7] hover:bg-[#003366] hover:text-white rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[40px] text-xs font-semibold text-[#003366] bg-[#e6eef7] hover:bg-[#003366] hover:text-white rounded-md transition-colors whitespace-nowrap cursor-pointer"
               >
                 <ArrowUpRight className="w-3.5 h-3.5" />
                 Edit Inputs
@@ -697,8 +697,8 @@ export const PedDecisionFlowchart: React.FC<PedDecisionFlowchartProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* SVG FLOWCHART DIAGRAM */}
         <div className="xl:col-span-8 bg-[#fafcfe] border border-slate-200 rounded-xl p-3 overflow-x-auto">
-          <div className="flex items-center justify-between px-1 pb-2 text-[11px] text-slate-500">
-            <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2 text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-5 h-0.5 bg-[#003366] inline-block" />
                 Active Decision Path
@@ -708,7 +708,10 @@ export const PedDecisionFlowchart: React.FC<PedDecisionFlowchartProps> = ({
                 Alternative Path
               </span>
             </div>
-            <span>Click any node to inspect governing clause</span>
+            <span className="hidden sm:inline">Click any node to inspect governing clause</span>
+            <span className="sm:hidden text-[#003366] font-medium">
+              Swipe diagram left/right · Tap any node
+            </span>
           </div>
 
           <svg
@@ -1470,7 +1473,7 @@ export const PedDecisionFlowchart: React.FC<PedDecisionFlowchartProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedNode(step.id)}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-md transition-colors cursor-pointer ${
+                      className={`w-full text-left px-3 py-2 min-h-[40px] rounded-md transition-colors cursor-pointer ${
                         selected
                           ? 'bg-[#e6eef7] text-[#003366] font-semibold'
                           : 'text-slate-700 hover:bg-slate-50'

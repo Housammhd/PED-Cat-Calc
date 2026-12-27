@@ -343,7 +343,7 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
       </div>
 
       {/* Main Database Explorer & Multi-Format Export Panel */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-4">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
           <div>
             <h2 className="text-base font-bold text-[#003366] flex items-center gap-2">
@@ -437,25 +437,25 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
 
         {/* Search & Filters */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
+          <div className="relative flex-1 lg:max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search SAP code, customer part no., designer email, refrigerant, notes..."
-              className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
+              className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
             <select
               value={statusFilter}
               onChange={(e) =>
                 setStatusFilter(e.target.value as SharedCalculationStatus | 'ALL')
               }
               aria-label="Filter by review status"
-              className="px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg"
+              className="min-h-[40px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg"
             >
               <option value="ALL">All Statuses</option>
               <option value="submitted">Submitted</option>
@@ -464,7 +464,7 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
               <option value="archived">Archived</option>
             </select>
 
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200 overflow-x-auto no-scrollbar max-w-full">
               {(
                 [
                   { id: 'ALL', label: 'All' },
@@ -480,7 +480,7 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
                   key={btn.id}
                   type="button"
                   onClick={() => setCategoryFilter(btn.id)}
-                  className={`px-2 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[36px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     categoryFilter === btn.id
                       ? 'bg-[#003366] text-white'
                       : 'text-slate-600 hover:text-slate-900'
@@ -514,26 +514,20 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
             No database records match your active search or filters.
           </div>
         ) : (
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                  <th className="py-2.5 px-3 whitespace-nowrap">SAP / Customer Part</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Designer</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Design Summary</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">PED Classification</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
-                  <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtered.map((rec) => {
-                  const meta = CATEGORY_META[rec.result.finalCategory];
-                  const statusMeta = STATUS_META[rec.status] ?? STATUS_META.submitted;
-                  return (
-                    <tr key={rec.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-2.5 px-3 max-w-[230px]">
-                        <div className="font-semibold text-slate-900 truncate" title={rec.projectName}>
+          <>
+            {/* MOBILE CARD LIST (< md) */}
+            <div className="md:hidden space-y-3">
+              {filtered.map((rec) => {
+                const meta = CATEGORY_META[rec.result.finalCategory];
+                const statusMeta = STATUS_META[rec.status] ?? STATUS_META.submitted;
+                return (
+                  <article
+                    key={rec.id}
+                    className="border border-slate-200 rounded-xl p-3.5 bg-white space-y-3 shadow-2xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-slate-900 break-words">
                           {rec.input.sapCode ? (
                             <span className="font-mono text-[#003366]">
                               SAP {rec.input.sapCode}
@@ -546,143 +540,297 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
                         <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
                           {new Date(rec.createdAt).toLocaleString()}
                         </div>
-                        {rec.adminNotes && (
-                          <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded px-1.5 py-0.5 mt-1 truncate" title={rec.adminNotes}>
-                            Note: {rec.adminNotes}
-                          </div>
-                        )}
-                      </td>
+                      </div>
 
-                      <td className="py-2.5 px-3">
-                        <div className="font-medium text-slate-800">
-                          {rec.submittedByName || 'Guest Designer'}
-                        </div>
-                        <div className="text-[11px] font-mono text-slate-500 mt-0.5">
-                          {rec.submittedByEmail}
-                        </div>
-                      </td>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setClauseTarget({
+                            category: rec.result.finalCategory,
+                            equipmentType: rec.result.equipmentType,
+                            activeTableId: rec.result.activeTableId,
+                          })
+                        }
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${meta.pillClass}`}
+                      >
+                        <span>{meta.label}</span>
+                        <BookOpen className="w-3 h-3 opacity-75 shrink-0" />
+                      </button>
+                    </div>
 
-                      <td className="py-2.5 px-3">
-                        <div className="font-medium text-slate-800">
-                          {rec.result.application.label} · {rec.result.refrigerant.label}
-                        </div>
-                        <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
-                          PS {rec.input.psBar.toFixed(1)} bar · {rec.input.headerMaterial} DN{' '}
-                          {rec.result.effectiveDnMm.toFixed(1)} · V_H{' '}
-                          {rec.result.headerVolumeL.toFixed(2)} L · {rec.input.jointType}
-                        </div>
-                      </td>
+                    <div className="text-xs text-slate-700 space-y-1">
+                      <div className="font-semibold text-slate-800">
+                        {rec.result.application.label} · {rec.result.refrigerant.label}
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-slate-500">
+                        PS {rec.input.psBar.toFixed(1)} bar · {rec.input.headerMaterial} DN{' '}
+                        {rec.result.effectiveDnMm.toFixed(1)} · V_H{' '}
+                        {rec.result.headerVolumeL.toFixed(2)} L · EN14276 Cat.{' '}
+                        {rec.result.en14276Category}
+                      </div>
+                      <div className="text-[11px] text-slate-600 break-all">
+                        By <strong>{rec.submittedByName || 'Guest Designer'}</strong> (
+                        <span className="font-mono">{rec.submittedByEmail}</span>)
+                      </div>
+                    </div>
 
-                      <td className="py-2.5 px-3">
+                    {rec.adminNotes && (
+                      <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded px-2.5 py-1.5">
+                        Note: {rec.adminNotes}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <label className="text-[11px] font-semibold text-slate-500">
+                        Status
+                      </label>
+                      <select
+                        value={rec.status}
+                        onChange={(e) =>
+                          void handleQuickStatusChange(
+                            rec,
+                            e.target.value as SharedCalculationStatus
+                          )
+                        }
+                        aria-label={`Change status for ${rec.projectName}`}
+                        className={`min-h-[38px] px-2.5 py-1 text-xs font-semibold rounded-md border cursor-pointer ${statusMeta.badgeClass}`}
+                      >
+                        <option value="submitted">Submitted</option>
+                        <option value="reviewed">Reviewed</option>
+                        <option value="approved">Approved</option>
+                        <option value="archived">Archived</option>
+                      </select>
+                    </div>
+
+                    {confirmDeleteId === rec.id ? (
+                      <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-red-50 border border-red-200 text-xs">
+                        <span className="font-semibold text-red-800">Delete record?</span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={deletingId === rec.id}
+                            onClick={() => void handleDelete(rec.id)}
+                            className="min-h-[36px] px-3 py-1 rounded bg-red-600 text-white font-semibold cursor-pointer"
+                          >
+                            {deletingId === rec.id ? 'Deleting…' : 'Confirm'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="min-h-[36px] px-3 py-1 rounded bg-white border border-slate-300 text-slate-700 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 pt-1">
                         <button
                           type="button"
-                          onClick={() =>
-                            setClauseTarget({
-                              category: rec.result.finalCategory,
-                              equipmentType: rec.result.equipmentType,
-                              activeTableId: rec.result.activeTableId,
-                            })
-                          }
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold whitespace-nowrap hover:underline cursor-pointer ${meta.pillClass}`}
+                          onClick={() => openExamineModal(rec)}
+                          className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#e6eef7] text-[#003366] hover:bg-[#003366] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
                         >
-                          <span>{meta.label}</span>
-                          <BookOpen className="w-3 h-3 opacity-75 shrink-0" />
+                          <Pencil className="w-3.5 h-3.5" />
+                          Examine / Edit
                         </button>
-                        <div className="text-[11px] font-mono text-slate-500 mt-0.5">
-                          {rec.result.equipmentType} · T.{rec.result.activeTableId} · EN14276 Cat.{' '}
-                          {rec.result.en14276Category}
-                        </div>
-                      </td>
-
-                      <td className="py-2.5 px-3">
-                        <select
-                          value={rec.status}
-                          onChange={(e) =>
-                            void handleQuickStatusChange(
-                              rec,
-                              e.target.value as SharedCalculationStatus
-                            )
-                          }
-                          aria-label={`Change status for ${rec.projectName}`}
-                          className={`px-2 py-1 text-[11px] font-semibold rounded-md border cursor-pointer ${statusMeta.badgeClass}`}
+                        {onLoadInCalculator && (
+                          <button
+                            type="button"
+                            onClick={() => onLoadInCalculator(rec)}
+                            className="min-h-[42px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-slate-200 text-[#003366] hover:bg-blue-50 transition-colors cursor-pointer"
+                            title="Open in Calculator workspace"
+                            aria-label={`Open ${rec.projectName} in Calculator`}
+                          >
+                            <ArrowUpRight className="w-4 h-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(rec.id)}
+                          className="min-h-[42px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                          title="Delete database record"
+                          aria-label={`Delete ${rec.projectName}`}
                         >
-                          <option value="submitted">Submitted</option>
-                          <option value="reviewed">Reviewed</option>
-                          <option value="approved">Approved</option>
-                          <option value="archived">Archived</option>
-                        </select>
-                      </td>
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
 
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        {confirmDeleteId === rec.id ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={deletingId === rec.id}
-                              onClick={() => void handleDelete(rec.id)}
-                              className="px-2 py-1 rounded bg-red-600 text-white font-semibold hover:bg-red-700 cursor-pointer"
-                            >
-                              {deletingId === rec.id ? 'Deleting…' : 'Confirm'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 cursor-pointer"
-                            >
-                              Cancel
-                            </button>
+            {/* DESKTOP TABLE (md+) */}
+            <div className="hidden md:block overflow-x-auto border border-slate-200 rounded-lg">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                    <th className="py-2.5 px-3 whitespace-nowrap">SAP / Customer Part</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Designer</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Design Summary</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">PED Classification</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filtered.map((rec) => {
+                    const meta = CATEGORY_META[rec.result.finalCategory];
+                    const statusMeta = STATUS_META[rec.status] ?? STATUS_META.submitted;
+                    return (
+                      <tr key={rec.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-2.5 px-3 max-w-[230px]">
+                          <div className="font-semibold text-slate-900 truncate" title={rec.projectName}>
+                            {rec.input.sapCode ? (
+                              <span className="font-mono text-[#003366]">
+                                SAP {rec.input.sapCode}
+                              </span>
+                            ) : null}
+                            {rec.input.sapCode && rec.input.customerPartNumber ? ' · ' : ''}
+                            {rec.input.customerPartNumber ||
+                              (!rec.input.sapCode ? rec.projectName : '')}
                           </div>
-                        ) : (
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => openExamineModal(rec)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#e6eef7] text-[#003366] hover:bg-[#003366] hover:text-white font-semibold transition-colors cursor-pointer"
-                              title="Examine & edit record"
-                            >
-                              <Pencil className="w-3 h-3" />
-                              Examine / Edit
-                            </button>
-                            {onLoadInCalculator && (
+                          <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
+                            {new Date(rec.createdAt).toLocaleString()}
+                          </div>
+                          {rec.adminNotes && (
+                            <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded px-1.5 py-0.5 mt-1 truncate" title={rec.adminNotes}>
+                              Note: {rec.adminNotes}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-2.5 px-3">
+                          <div className="font-medium text-slate-800">
+                            {rec.submittedByName || 'Guest Designer'}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                            {rec.submittedByEmail}
+                          </div>
+                        </td>
+
+                        <td className="py-2.5 px-3">
+                          <div className="font-medium text-slate-800">
+                            {rec.result.application.label} · {rec.result.refrigerant.label}
+                          </div>
+                          <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
+                            PS {rec.input.psBar.toFixed(1)} bar · {rec.input.headerMaterial} DN{' '}
+                            {rec.result.effectiveDnMm.toFixed(1)} · V_H{' '}
+                            {rec.result.headerVolumeL.toFixed(2)} L · {rec.input.jointType}
+                          </div>
+                        </td>
+
+                        <td className="py-2.5 px-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setClauseTarget({
+                                category: rec.result.finalCategory,
+                                equipmentType: rec.result.equipmentType,
+                                activeTableId: rec.result.activeTableId,
+                              })
+                            }
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold whitespace-nowrap hover:underline cursor-pointer ${meta.pillClass}`}
+                          >
+                            <span>{meta.label}</span>
+                            <BookOpen className="w-3 h-3 opacity-75 shrink-0" />
+                          </button>
+                          <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                            {rec.result.equipmentType} · T.{rec.result.activeTableId} · EN14276 Cat.{' '}
+                            {rec.result.en14276Category}
+                          </div>
+                        </td>
+
+                        <td className="py-2.5 px-3">
+                          <select
+                            value={rec.status}
+                            onChange={(e) =>
+                              void handleQuickStatusChange(
+                                rec,
+                                e.target.value as SharedCalculationStatus
+                              )
+                            }
+                            aria-label={`Change status for ${rec.projectName}`}
+                            className={`px-2 py-1 text-[11px] font-semibold rounded-md border cursor-pointer ${statusMeta.badgeClass}`}
+                          >
+                            <option value="submitted">Submitted</option>
+                            <option value="reviewed">Reviewed</option>
+                            <option value="approved">Approved</option>
+                            <option value="archived">Archived</option>
+                          </select>
+                        </td>
+
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          {confirmDeleteId === rec.id ? (
+                            <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => onLoadInCalculator(rec)}
-                                className="p-1.5 rounded-md text-slate-500 hover:text-[#003366] hover:bg-blue-50 transition-colors cursor-pointer"
-                                title="Open in Calculator workspace"
+                                disabled={deletingId === rec.id}
+                                onClick={() => void handleDelete(rec.id)}
+                                className="px-2 py-1 rounded bg-red-600 text-white font-semibold hover:bg-red-700 cursor-pointer"
                               >
-                                <ArrowUpRight className="w-3.5 h-3.5" />
+                                {deletingId === rec.id ? 'Deleting…' : 'Confirm'}
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(rec.id)}
-                              className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                              title="Delete database record"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => openExamineModal(rec)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#e6eef7] text-[#003366] hover:bg-[#003366] hover:text-white font-semibold transition-colors cursor-pointer"
+                                title="Examine & edit record"
+                              >
+                                <Pencil className="w-3 h-3" />
+                                Examine / Edit
+                              </button>
+                              {onLoadInCalculator && (
+                                <button
+                                  type="button"
+                                  onClick={() => onLoadInCalculator(rec)}
+                                  className="p-1.5 rounded-md text-slate-500 hover:text-[#003366] hover:bg-blue-50 transition-colors cursor-pointer"
+                                  title="Open in Calculator workspace"
+                                >
+                                  <ArrowUpRight className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(rec.id)}
+                                className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                                title="Delete database record"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
       {/* EXAMINE & EDIT RECORD MODAL (with Live PED 2014/68/EU Recalculation) */}
       {editingRecord && editInput && liveEditedResult && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
           onClick={closeExamineModal}
         >
           <div
-            className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+            className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-w-3xl max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -702,15 +850,15 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
               <button
                 type="button"
                 onClick={closeExamineModal}
-                className="p-1 rounded-md text-blue-200 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="p-2 rounded-md text-blue-200 hover:text-white hover:bg-white/10 cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
                 aria-label="Close modal"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-5 overflow-y-auto space-y-5 text-xs">
+            <div className="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-5 text-xs">
               {/* Live Recalculated Classification Banner */}
               <div
                 className={`p-3.5 rounded-lg border-2 flex flex-wrap items-center justify-between gap-3 ${CATEGORY_META[liveEditedResult.finalCategory].cardBorderClass} ${CATEGORY_META[liveEditedResult.finalCategory].cardBgClass}`}
@@ -1045,7 +1193,7 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="px-4 sm:px-5 py-3.5 pb-safe bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
               {onLoadInCalculator ? (
                 <button
                   type="button"
@@ -1057,7 +1205,7 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
                     });
                     closeExamineModal();
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003366] bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
+                  className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003366] bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" />
                   Open in Calculator
@@ -1066,11 +1214,11 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
                 <span />
               )}
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2">
                 <button
                   type="button"
                   onClick={closeExamineModal}
-                  className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
+                  className="min-h-[42px] sm:min-h-0 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1078,7 +1226,7 @@ export const AdminDatabaseTab: React.FC<AdminDatabaseTabProps> = ({
                   type="button"
                   disabled={isSavingEdit}
                   onClick={() => void handleSaveEdit()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] disabled:opacity-60 rounded-lg cursor-pointer"
+                  className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] disabled:opacity-60 rounded-lg cursor-pointer"
                 >
                   {isSavingEdit ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1234,40 +1382,71 @@ export const AdminDesignersTab: React.FC<{
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto border border-slate-200 rounded-lg">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                <th className="py-2.5 px-3">Designer Name</th>
-                <th className="py-2.5 px-3">Email Address</th>
-                <th className="py-2.5 px-3">Role</th>
-                <th className="py-2.5 px-3">Registered</th>
-                <th className="py-2.5 px-3">Last Sign-In</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtered.map((d) => (
-                <tr key={d.uid} className="hover:bg-slate-50/80">
-                  <td className="py-2.5 px-3 font-semibold text-slate-900">
+        <>
+          {/* MOBILE CARDS (< md) */}
+          <div className="md:hidden space-y-2.5">
+            {filtered.map((d) => (
+              <div
+                key={d.uid}
+                className="border border-slate-200 rounded-xl p-3.5 bg-white space-y-1.5 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-900 truncate">
                     {d.displayName}
-                  </td>
-                  <td className="py-2.5 px-3 font-mono text-slate-700">{d.email}</td>
-                  <td className="py-2.5 px-3">
-                    <span className="inline-flex px-2 py-0.5 rounded bg-blue-50 text-[#003366] border border-blue-200 font-semibold capitalize">
-                      {d.role}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3 font-mono tabular-nums text-slate-500">
-                    {d.createdAt ? new Date(d.createdAt).toLocaleDateString() : '—'}
-                  </td>
-                  <td className="py-2.5 px-3 font-mono tabular-nums text-slate-500">
-                    {d.lastLoginAt ? new Date(d.lastLoginAt).toLocaleString() : '—'}
-                  </td>
+                  </span>
+                  <span className="inline-flex px-2 py-0.5 rounded bg-blue-50 text-[#003366] border border-blue-200 font-semibold capitalize shrink-0">
+                    {d.role}
+                  </span>
+                </div>
+                <div className="font-mono text-slate-700 break-all">{d.email}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono tabular-nums text-slate-500 border-t border-slate-100">
+                  <span>
+                    Joined: {d.createdAt ? new Date(d.createdAt).toLocaleDateString() : '—'}
+                  </span>
+                  <span>
+                    Last: {d.lastLoginAt ? new Date(d.lastLoginAt).toLocaleDateString() : '—'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* DESKTOP TABLE (md+) */}
+          <div className="hidden md:block overflow-x-auto border border-slate-200 rounded-lg">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                  <th className="py-2.5 px-3">Designer Name</th>
+                  <th className="py-2.5 px-3">Email Address</th>
+                  <th className="py-2.5 px-3">Role</th>
+                  <th className="py-2.5 px-3">Registered</th>
+                  <th className="py-2.5 px-3">Last Sign-In</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.map((d) => (
+                  <tr key={d.uid} className="hover:bg-slate-50/80">
+                    <td className="py-2.5 px-3 font-semibold text-slate-900">
+                      {d.displayName}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-slate-700">{d.email}</td>
+                    <td className="py-2.5 px-3">
+                      <span className="inline-flex px-2 py-0.5 rounded bg-blue-50 text-[#003366] border border-blue-200 font-semibold capitalize">
+                        {d.role}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-slate-500">
+                      {d.createdAt ? new Date(d.createdAt).toLocaleDateString() : '—'}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-slate-500">
+                      {d.lastLoginAt ? new Date(d.lastLoginAt).toLocaleString() : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

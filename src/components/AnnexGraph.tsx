@@ -678,13 +678,17 @@ export const AnnexGraph: React.FC<AnnexGraphProps> = ({
       ? Math.min(padTop + plotH - tooltipH - 6, dotY + 14)
       : dotY - tooltipH - 10;
 
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+  const updateProbeAtClientCoords = (
+    clientX: number,
+    clientY: number,
+    svgEl: SVGSVGElement
+  ) => {
     if (isPrint) return;
-    const rect = e.currentTarget.getBoundingClientRect();
+    const rect = svgEl.getBoundingClientRect();
     const scaleX = width / rect.width;
     const scaleY = height / rect.height;
-    const mx = (e.clientX - rect.left) * scaleX;
-    const my = (e.clientY - rect.top) * scaleY;
+    const mx = (clientX - rect.left) * scaleX;
+    const my = (clientY - rect.top) * scaleY;
 
     if (mx < padLeft || mx > padLeft + plotW || my < padTop || my > padTop + plotH) {
       setHoverPoint(null);
@@ -699,21 +703,31 @@ export const AnnexGraph: React.FC<AnnexGraphProps> = ({
     setHoverPoint({ xVal, yVal, svgX: mx, svgY: my, cat });
   };
 
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    updateProbeAtClientCoords(e.clientX, e.clientY, e.currentTarget);
+  };
+
+  const handleTouchProbe = (e: React.TouchEvent<SVGSVGElement>) => {
+    if (isPrint || e.touches.length === 0) return;
+    const touch = e.touches[0];
+    updateProbeAtClientCoords(touch.clientX, touch.clientY, e.currentTarget);
+  };
+
   return (
     <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
       {/* Diagram Card Header */}
       <div
         className={`flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70 ${
-          isPrint ? 'px-3 py-1.5' : 'px-4 py-2.5'
+          isPrint ? 'px-3 py-1.5' : 'px-3 sm:px-4 py-2.5'
         }`}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
           <span className="text-sm font-bold text-[#003366] whitespace-nowrap">
             {meta.title}
           </span>
           <span className="text-xs text-slate-500 truncate">{meta.shortTitle}</span>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {activeBadgeText && (
             <span className="text-xs font-medium text-[#003366] whitespace-nowrap">
               {activeBadgeText}
@@ -736,6 +750,7 @@ export const AnnexGraph: React.FC<AnnexGraphProps> = ({
           aria-label={`${meta.title} log-log diagram showing operating point at PS ${safePs} bar and ${xLabelShort} ${safeX} ${meta.xAxisUnit}`}
           onMouseMove={handleMouseMove}
           onMouseLeave={() => setHoverPoint(null)}
+          onTouchStart={handleTouchProbe}
         >
           {/* Plot background */}
           <rect
@@ -1083,11 +1098,11 @@ export const AnnexGraph: React.FC<AnnexGraphProps> = ({
           </g>
         </svg>
 
-        {/* Interactive Cursor Probe Footer Bar */}
+        {/* Interactive Cursor / Touch Probe Footer Bar */}
         {!isPrint && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-1.5 pb-0.5 text-xs text-slate-500 border-t border-slate-100 mt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 sm:px-2 pt-1.5 pb-0.5 text-xs text-slate-500 border-t border-slate-100 mt-1">
             {hoverPoint ? (
-              <div className="flex items-center gap-3 font-mono tabular-nums text-slate-700">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-slate-700">
                 <span>
                   Probe PS: <strong>{hoverPoint.yVal >= 10 ? hoverPoint.yVal.toFixed(1) : hoverPoint.yVal.toFixed(2)} bar</strong>
                 </span>
@@ -1098,9 +1113,16 @@ export const AnnexGraph: React.FC<AnnexGraphProps> = ({
                 <span className="font-sans font-semibold text-[#003366]">
                   Zone: {CATEGORY_META[hoverPoint.cat].label}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setHoverPoint(null)}
+                  className="sm:hidden font-sans text-[11px] font-semibold text-slate-500 underline cursor-pointer"
+                >
+                  Clear
+                </button>
               </div>
             ) : (
-              <span>Hover anywhere on the log-log curve to inspect boundary thresholds.</span>
+              <span>Tap or hover on the log-log curve to inspect boundary thresholds.</span>
             )}
             <span className="font-mono tabular-nums text-slate-500">
               {meta.equipment === 'PIPING' ? 'PS×DN' : `PS×${xLabelShort}`}:{' '}

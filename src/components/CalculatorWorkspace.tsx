@@ -70,7 +70,7 @@ const ExclusiveCheckbox: React.FC<ExclusiveCheckboxProps> = ({
       role="checkbox"
       aria-checked={checked}
       onClick={onSelect}
-      className={`flex items-center gap-2.5 px-3 py-2 rounded-md border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003366] cursor-pointer ${
+      className={`min-h-[44px] w-full flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-2 rounded-md border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003366] cursor-pointer ${
         checked
           ? 'bg-[#e6eef7] border-[#003366] text-[#003366]'
           : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400 hover:bg-slate-50'
@@ -85,8 +85,8 @@ const ExclusiveCheckbox: React.FC<ExclusiveCheckboxProps> = ({
       >
         <Check className="w-3 h-3 stroke-[3]" />
       </span>
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold leading-tight whitespace-nowrap">
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold leading-tight truncate">
           {label}
         </span>
         {sublabel && (
@@ -165,10 +165,10 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* LEFT PANEL: Design Parameters & Final Classification Card */}
         <div className="xl:col-span-5 space-y-4">
-          <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-4 sm:p-5">
             {/* Panel Header + Sample Preset / Reset Controls */}
             <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-lg font-bold text-[#003366] tracking-tight">
                   Design Parameters
                 </h1>
@@ -177,21 +177,21 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 relative">
-                <div className="relative">
+              <div className="flex items-center gap-2 relative w-full sm:w-auto">
+                <div className="relative flex-1 sm:flex-initial">
                   <button
                     type="button"
                     onClick={() => setPresetMenuOpen((o) => !o)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#003366] bg-white border border-[#003366] rounded-md hover:bg-[#f2f6fb] transition-colors whitespace-nowrap cursor-pointer"
+                    className="w-full sm:w-auto min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-semibold text-[#003366] bg-white border border-[#003366] rounded-md hover:bg-[#f2f6fb] transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
                     Load Preset
                     <ChevronDown className="w-3.5 h-3.5" />
                   </button>
                   {presetMenuOpen && (
-                    <div className="absolute right-0 mt-1.5 w-72 bg-white border border-slate-200 rounded-lg shadow-lg z-30 py-1.5">
+                    <div className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-[min(19rem,calc(100vw-2rem))] bg-white border border-slate-200 rounded-lg shadow-xl z-30 py-1.5">
                       <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-500 border-b border-slate-100">
-                        Training & Engineering Examples
+                        Training &amp; Engineering Examples
                       </div>
                       {SAMPLE_PRESETS.map((preset) => (
                         <button
@@ -201,7 +201,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                             onUpdateInput(preset.patch);
                             setPresetMenuOpen(false);
                           }}
-                          className="w-full text-left px-3 py-2 hover:bg-[#f2f6fb] transition-colors cursor-pointer"
+                          className="w-full text-left px-3 py-2.5 sm:py-2 hover:bg-[#f2f6fb] active:bg-[#e6eef7] transition-colors cursor-pointer"
                         >
                           <div className="text-xs font-semibold text-[#003366]">
                             {preset.label}
@@ -218,7 +218,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={onReset}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-md hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                  className="min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-md hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Reset
@@ -391,7 +391,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
 
               {/* 3. Is Secondary Fluid Air? (Mutually Exclusive Checkboxes) */}
               <div className="pt-1">
-                <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mb-1.5">
                   <span className="text-xs font-semibold text-slate-800">
                     Is Secondary Fluid Air?
                   </span>
@@ -399,7 +399,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                     Required for PED Guideline B-04 check
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <ExclusiveCheckbox
                     checked={input.secondaryFluidAir === true}
                     label="Yes — Air"
@@ -424,10 +424,11 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                   >
                     Max allowable pressure (PS)
                   </label>
-                  <div className="flex rounded-md border border-[#003366]/70 focus-within:border-[#003366] focus-within:ring-1 focus-within:ring-[#003366] overflow-hidden bg-white">
+                  <div className="flex min-h-[44px] sm:min-h-0 rounded-md border border-[#003366]/70 focus-within:border-[#003366] focus-within:ring-1 focus-within:ring-[#003366] overflow-hidden bg-white">
                     <input
                       id="ps-input"
                       type="number"
+                      inputMode="decimal"
                       min={0}
                       step="0.5"
                       value={input.psBar}
@@ -449,10 +450,11 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                   >
                     Biggest header length [mm]
                   </label>
-                  <div className="flex rounded-md border border-[#003366]/70 focus-within:border-[#003366] focus-within:ring-1 focus-within:ring-[#003366] overflow-hidden bg-white">
+                  <div className="flex min-h-[44px] sm:min-h-0 rounded-md border border-[#003366]/70 focus-within:border-[#003366] focus-within:ring-1 focus-within:ring-[#003366] overflow-hidden bg-white">
                     <input
                       id="length-input"
                       type="number"
+                      inputMode="decimal"
                       min={1}
                       step="50"
                       value={input.headerLengthMm}
@@ -472,12 +474,12 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
 
               {/* 5. Header Material (Mutually Exclusive Checkboxes) */}
               <div>
-                <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mb-1.5">
                   <span className="text-xs font-semibold text-slate-800">
                     Header Material
                   </span>
                   <span className="text-[11px] text-slate-500">
-                    Sets DN derivation & Pressure Test factor
+                    Sets DN derivation &amp; Pressure Test factor
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -510,10 +512,11 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                       >
                         Biggest header external diameter
                       </label>
-                      <div className="flex rounded-md border border-[#003366]/60 focus-within:border-[#003366] focus-within:ring-1 focus-within:ring-[#003366] overflow-hidden bg-white">
+                      <div className="flex min-h-[44px] sm:min-h-0 rounded-md border border-[#003366]/60 focus-within:border-[#003366] focus-within:ring-1 focus-within:ring-[#003366] overflow-hidden bg-white">
                         <input
                           id="cu-od-input"
                           type="number"
+                          inputMode="decimal"
                           min={1}
                           step="0.1"
                           value={input.headerOdMm}
@@ -522,7 +525,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                               headerOdMm: parseFloat(e.target.value) || 0,
                             })
                           }
-                          className="w-full px-3 py-1.5 text-sm font-mono tabular-nums font-medium text-slate-900 focus:outline-none"
+                          className="w-full px-3 py-2 sm:py-1.5 text-sm font-mono tabular-nums font-medium text-slate-900 focus:outline-none"
                         />
                         <span className="inline-flex items-center px-2.5 bg-[#f2f6fb] border-l border-slate-200 text-xs font-mono font-semibold text-[#003366]">
                           mm
@@ -537,10 +540,11 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                       >
                         Biggest header wall thickness
                       </label>
-                      <div className="flex rounded-md border border-[#003366]/60 focus-within:border-[#003366] focus-within:ring-1 focus-within:ring-[#003366] overflow-hidden bg-white">
+                      <div className="flex min-h-[44px] sm:min-h-0 rounded-md border border-[#003366]/60 focus-within:border-[#003366] focus-within:ring-1 focus-within:ring-[#003366] overflow-hidden bg-white">
                         <input
                           id="cu-wall-input"
                           type="number"
+                          inputMode="decimal"
                           min={0.1}
                           step="0.1"
                           value={input.headerWallMm}
@@ -549,7 +553,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                               headerWallMm: parseFloat(e.target.value) || 0,
                             })
                           }
-                          className="w-full px-3 py-1.5 text-sm font-mono tabular-nums font-medium text-slate-900 focus:outline-none"
+                          className="w-full px-3 py-2 sm:py-1.5 text-sm font-mono tabular-nums font-medium text-slate-900 focus:outline-none"
                         />
                         <span className="inline-flex items-center px-2.5 bg-[#f2f6fb] border-l border-slate-200 text-xs font-mono font-semibold text-[#003366]">
                           mm
@@ -557,7 +561,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-slate-600 pt-0.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-slate-600 pt-0.5">
                     <span>Copper internal diameter formula:</span>
                     <span className="font-mono tabular-nums font-semibold text-[#003366]">
                       DN = {input.headerOdMm} − 2×{input.headerWallMm} ={' '}
@@ -568,7 +572,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
               ) : (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-3">
                   <div>
-                    <div className="flex items-center justify-between gap-2 mb-1">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1">
                       <label
                         htmlFor="nominal-dn-input"
                         className="text-xs font-semibold text-slate-800"
@@ -578,7 +582,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={() => setAnnexJOpen(true)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#003366] hover:text-[#15508c] underline underline-offset-2 cursor-pointer"
+                        className="inline-flex items-center gap-1 py-1 text-xs font-semibold text-[#003366] hover:text-[#15508c] underline underline-offset-2 cursor-pointer"
                         title="Open EN 14276-1 Annex J Table J.1 quick-pick values"
                       >
                         <Info className="w-3.5 h-3.5" />
@@ -586,13 +590,14 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                       </button>
                     </div>
                     <div className="flex items-stretch gap-2">
-                      <div className="flex flex-1 rounded-md border border-[#003366]/60 focus-within:border-[#003366] focus-within:ring-1 focus-within:ring-[#003366] overflow-hidden bg-white">
+                      <div className="flex flex-1 min-h-[44px] sm:min-h-0 rounded-md border border-[#003366]/60 focus-within:border-[#003366] focus-within:ring-1 focus-within:ring-[#003366] overflow-hidden bg-white">
                         <span className="inline-flex items-center px-2.5 bg-[#f2f6fb] border-r border-slate-200 text-xs font-mono font-semibold text-[#003366]">
                           DN
                         </span>
                         <input
                           id="nominal-dn-input"
                           type="number"
+                          inputMode="decimal"
                           min={1}
                           step="1"
                           value={input.nominalDnMm}
@@ -601,7 +606,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                               nominalDnMm: parseFloat(e.target.value) || 0,
                             })
                           }
-                          className="w-full px-3 py-1.5 text-sm font-mono tabular-nums font-medium text-slate-900 focus:outline-none"
+                          className="w-full px-3 py-2 sm:py-1.5 text-sm font-mono tabular-nums font-medium text-slate-900 focus:outline-none"
                         />
                         <span className="inline-flex items-center px-2.5 bg-[#f2f6fb] border-l border-slate-200 text-xs font-mono font-semibold text-[#003366]">
                           mm
@@ -610,7 +615,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={() => setAnnexJOpen(true)}
-                        className="px-3 py-1.5 rounded-md bg-[#003366] text-white text-xs font-semibold hover:bg-[#0b3d70] transition-colors whitespace-nowrap cursor-pointer"
+                        className="min-h-[44px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-md bg-[#003366] text-white text-xs font-semibold hover:bg-[#0b3d70] transition-colors whitespace-nowrap cursor-pointer"
                       >
                         Pick DN
                       </button>
@@ -620,7 +625,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                   {/* Optional Internal Diameter Override for Volume Calculation */}
                   <div className="pt-2 border-t border-slate-200/80">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                      <label className="inline-flex items-center gap-2 py-1 text-xs font-medium text-slate-700 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={input.useCustomIdOverride}
@@ -632,7 +637,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                                 : result.internalDiameterMm,
                             })
                           }
-                          className="w-3.5 h-3.5 rounded accent-[#003366]"
+                          className="w-4 h-4 sm:w-3.5 sm:h-3.5 rounded accent-[#003366]"
                         />
                         Override internal diameter (Di) for volume V_H
                       </label>
@@ -641,9 +646,10 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                       </span>
                     </div>
                     {input.useCustomIdOverride && (
-                      <div className="mt-2 flex rounded-md border border-slate-300 focus-within:border-[#003366] overflow-hidden bg-white max-w-xs">
+                      <div className="mt-2 flex min-h-[44px] sm:min-h-0 rounded-md border border-slate-300 focus-within:border-[#003366] overflow-hidden bg-white w-full sm:max-w-xs">
                         <input
                           type="number"
+                          inputMode="decimal"
                           min={1}
                           step="0.5"
                           value={input.customIdMm}
@@ -652,7 +658,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                               customIdMm: parseFloat(e.target.value) || 0,
                             })
                           }
-                          className="w-full px-3 py-1.5 text-sm font-mono tabular-nums text-slate-900 focus:outline-none"
+                          className="w-full px-3 py-2 sm:py-1.5 text-sm font-mono tabular-nums text-slate-900 focus:outline-none"
                         />
                         <span className="inline-flex items-center px-2.5 bg-slate-100 border-l border-slate-200 text-xs font-mono font-semibold text-slate-600">
                           mm
@@ -665,7 +671,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
 
               {/* 7. Type of Joints (Mutually Exclusive Checkboxes) */}
               <div>
-                <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mb-1.5">
                   <span className="text-xs font-semibold text-slate-800">
                     Type of Joints
                   </span>
@@ -700,7 +706,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 py-1 text-xs font-semibold text-slate-800 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={input.useManualTotalVolume}
@@ -712,7 +718,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                             : Number(result.autoEstimatedTotalVolumeL.toFixed(2)),
                         })
                       }
-                      className="w-3.5 h-3.5 rounded accent-[#003366]"
+                      className="w-4 h-4 sm:w-3.5 sm:h-3.5 rounded accent-[#003366]"
                     />
                     Total internal volume of heat exchanger [L]
                   </label>
@@ -730,10 +736,11 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                 </div>
 
                 {input.useManualTotalVolume ? (
-                  <div className="mt-2.5 flex items-center gap-3">
-                    <div className="flex rounded-md border border-[#003366]/70 focus-within:border-[#003366] overflow-hidden bg-white w-44">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                    <div className="flex min-h-[44px] sm:min-h-0 rounded-md border border-[#003366]/70 focus-within:border-[#003366] overflow-hidden bg-white w-full sm:w-44">
                       <input
                         type="number"
+                        inputMode="decimal"
                         min={0.01}
                         step="0.5"
                         value={input.manualTotalVolumeL}
@@ -742,7 +749,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                             manualTotalVolumeL: parseFloat(e.target.value) || 0,
                           })
                         }
-                        className="w-full px-3 py-1.5 text-sm font-mono tabular-nums font-medium text-slate-900 focus:outline-none"
+                        className="w-full px-3 py-2 sm:py-1.5 text-sm font-mono tabular-nums font-medium text-slate-900 focus:outline-none"
                       />
                       <span className="inline-flex items-center px-2.5 bg-[#f2f6fb] border-l border-slate-200 text-xs font-mono font-semibold text-[#003366]">
                         L
@@ -783,7 +790,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
 
           {/* FINAL PED 2014/68/EU CLASSIFICATION SUMMARY CARD */}
           <div
-            className={`rounded-xl border-2 p-5 transition-all ${catMeta.cardBorderClass} ${
+            className={`rounded-xl border-2 p-4 sm:p-5 transition-all ${catMeta.cardBorderClass} ${
               catMeta.cardBgClass
             } ${highlightResult ? 'animate-result-highlight' : ''}`}
           >
@@ -809,12 +816,12 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setClauseModalOpen(true)}
-                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#003366] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003366] rounded cursor-pointer"
+                  className="mt-1 inline-flex items-center gap-1 py-1 text-[11px] font-medium text-[#003366] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003366] rounded cursor-pointer"
                 >
                   Read PED directive text (EN · CS · IT · PL)
                 </button>
               </div>
-              <div className="text-right">
+              <div className="text-left sm:text-right">
                 <div className="text-[11px] text-slate-500">Active Reference</div>
                 <div className="text-sm font-mono font-bold text-[#003366] mt-0.5">
                   Annex II — Table {result.activeTableId}
@@ -858,7 +865,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
 
             {/* Compliance, EN 14276-2, Conformity Modules & Pressure Test */}
             <div className="space-y-2 text-xs">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                 <span className="font-semibold text-[#003366]">EN 14276-2 Table 2:</span>
                 <span className="font-mono font-bold text-slate-900">
                   Category {result.en14276Category}
@@ -868,24 +875,24 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                 <span className="font-semibold text-[#003366]">CE Marking:</span>
-                <span className={`font-semibold text-right ${catMeta.titleTextClass}`}>
+                <span className={`font-semibold text-left sm:text-right ${catMeta.titleTextClass}`}>
                   {result.ceMarkingText}
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                 <span className="font-semibold text-[#003366]">Conformity Modules:</span>
-                <span className="font-mono font-semibold text-slate-900 text-right">
+                <span className="font-mono font-semibold text-slate-900 text-left sm:text-right">
                   {result.conformityModules.join(' / ')}
                 </span>
               </div>
 
               <div className="pt-2 mt-2 border-t border-slate-200/80 space-y-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                   <span className="font-semibold text-[#003366]">Recommended Pressure Test (PT):</span>
-                  <span className="font-mono font-bold text-slate-900 text-right">
+                  <span className="font-mono font-bold text-slate-900 text-left sm:text-right">
                     {result.pressureTestTitle}
                   </span>
                 </div>
@@ -900,7 +907,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
         {/* RIGHT PANEL: Live What Just Changed + Interactive Annex II Diagrams + Decision Trace */}
         <div className="xl:col-span-7 space-y-4">
           {/* Live "What Just Changed" Training Banner */}
-          <div className="bg-white border border-slate-200 rounded-xl shadow-xs px-4 py-3 flex items-start gap-3">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-xs px-3.5 sm:px-4 py-3 flex items-start gap-3">
             <div className="w-7 h-7 rounded-md bg-[#e6eef7] text-[#003366] flex items-center justify-center shrink-0 mt-0.5">
               <Info className="w-4 h-4" />
             </div>
@@ -915,10 +922,10 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
           </div>
 
           {/* Interactive PED Annex II Diagram Panel */}
-          <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold text-[#003366] tracking-tight">
+                <h2 className="text-base sm:text-lg font-bold text-[#003366] tracking-tight">
                   PED Annex II Diagram &amp; Training
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -926,9 +933,9 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                 </p>
               </div>
 
-              {/* Segmented Graph View Switcher */}
+              {/* Segmented Graph View Switcher (2x2 touch grid on mobile, inline on sm+) */}
               <div
-                className="inline-flex items-center p-1 bg-slate-100 border border-slate-200 rounded-lg"
+                className="grid grid-cols-2 sm:inline-flex items-center gap-1 sm:gap-0 p-1 bg-slate-100 border border-slate-200 rounded-lg w-full sm:w-auto"
                 role="tablist"
                 aria-label="Diagram view mode"
               >
@@ -946,7 +953,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                     role="tab"
                     aria-selected={graphMode === mode.id}
                     onClick={() => setGraphMode(mode.id)}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       graphMode === mode.id
                         ? 'bg-[#003366] text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -1028,17 +1035,17 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
           </div>
 
           {/* Step-by-Step Decision Trace Accordion */}
-          <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-slate-200">
               <div>
                 <h2 className="text-base font-bold text-[#003366]">
                   Step-by-Step PED 2014/68/EU Decision Trace
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Expand any step to inspect exact threshold logic and directive clauses.
+                  Tap any step to inspect exact threshold logic and directive clauses.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                 <div className="text-xs font-mono tabular-nums text-slate-600">
                   CatP: <strong className="text-slate-900">{CATEGORY_META[result.catP].shortLabel}</strong>
                   <span className="mx-1.5 text-slate-300">|</span>
@@ -1050,7 +1057,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={onOpenDecisionTree}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#003366] bg-[#e6eef7] hover:bg-[#003366] hover:text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#003366] bg-[#e6eef7] hover:bg-[#003366] hover:text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <GitBranch className="w-3.5 h-3.5" />
                     View Decision Tree
@@ -1076,17 +1083,17 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => toggleStep(step.stepNumber)}
-                      className="w-full flex items-start gap-3 text-left group cursor-pointer"
+                      className="w-full min-h-[44px] flex items-start gap-2.5 sm:gap-3 text-left group cursor-pointer"
                     >
                       <span className="w-6 h-6 rounded-full bg-[#003366] text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                         {step.stepNumber}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                           <span className="text-sm font-semibold text-slate-900 group-hover:text-[#003366] transition-colors">
                             {step.title}
                           </span>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                             <span className="text-[11px] font-mono text-slate-500">
                               {step.standardRef}
                             </span>
@@ -1098,14 +1105,14 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                             )}
                           </div>
                         </div>
-                        <p className="text-xs font-mono tabular-nums text-slate-600 mt-0.5">
+                        <p className="text-xs font-mono tabular-nums text-slate-600 mt-0.5 break-words">
                           {step.summary}
                         </p>
                       </div>
                     </button>
 
                     {isOpen && (
-                      <div className="ml-9 mt-2 p-3 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-700 leading-relaxed">
+                      <div className="ml-0 sm:ml-9 mt-2 p-3 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-700 leading-relaxed">
                         {step.detail}
                       </div>
                     )}
@@ -1120,8 +1127,8 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
       {/* FULL-WIDTH ACTION BUTTONS BAR (Below Inputs & Results) */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Primary Submission & Export Actions */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          {/* Primary Submission & Export Actions (full-width stacked on phones) */}
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
             <button
               type="button"
               onClick={onSaveToHistory}
@@ -1130,7 +1137,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                   ? 'Save privately to your signed-in Designer History in Firebase Cloud'
                   : 'Save privately to your local browser History (sign in to sync across devices)'
               }
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#003366] hover:bg-[#0b3d70] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <BookmarkCheck className="w-4 h-4" />
               Submit (Save to History)
@@ -1141,7 +1148,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
               disabled={isSavingToDatabase}
               onClick={onSaveToDatabase}
               title="Submit this calculation to the shared Firebase Database for Admin review, editing, and export"
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#003366] bg-[#e6eef7] border border-[#003366] hover:bg-[#003366] hover:text-white disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#003366] bg-[#e6eef7] border border-[#003366] hover:bg-[#003366] hover:text-white disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {isSavingToDatabase ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1154,7 +1161,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
             <button
               type="button"
               onClick={onPrintPdf}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Printer className="w-4 h-4 text-[#003366]" />
               Print / Export Results as PDF
@@ -1164,7 +1171,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
           {/* Inline Send Email Form */}
           <form
             onSubmit={handleEmailSubmit}
-            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 lg:min-w-[390px]"
+            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto lg:min-w-[390px]"
             noValidate
           >
             <div className="flex-1 min-w-0">
@@ -1180,7 +1187,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
                   if (emailError) setEmailError('');
                 }}
                 placeholder="Enter recipient email address..."
-                className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 ${
+                className={`w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 ${
                   emailError
                     ? 'border-red-400 focus:border-red-500 focus:ring-red-500'
                     : 'border-slate-300 focus:border-[#003366] focus:ring-[#003366]'
@@ -1193,7 +1200,7 @@ export const CalculatorWorkspace: React.FC<CalculatorWorkspaceProps> = ({
 
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0b3d70] hover:bg-[#003366] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0b3d70] hover:bg-[#003366] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Mail className="w-4 h-4" />
               Send Email

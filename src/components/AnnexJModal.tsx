@@ -21,19 +21,19 @@ export const AnnexJModal: React.FC<AnnexJModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="annex-j-modal-title"
       onClick={onClose}
     >
       <div
-        className="bg-white border border-slate-200 rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+        className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl shadow-xl w-full max-w-2xl max-h-[92dvh] sm:max-h-[85vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-4 px-5 py-4 bg-[#003366] text-white">
-          <div>
-            <h2 id="annex-j-modal-title" className="text-base font-bold">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 bg-[#003366] text-white shrink-0">
+          <div className="min-w-0">
+            <h2 id="annex-j-modal-title" className="text-sm sm:text-base font-bold">
               EN 14276-1 Annex J — Table J.1 Quick-Pick DN
             </h2>
             <p className="text-xs text-blue-100 mt-0.5">
@@ -43,15 +43,67 @@ export const AnnexJModal: React.FC<AnnexJModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-blue-100 hover:bg-white/10 hover:text-white transition-colors"
+            className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-blue-100 hover:bg-white/10 hover:text-white transition-colors shrink-0 cursor-pointer"
             aria-label="Close Annex J table"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="overflow-y-auto flex-1 p-4">
-          <div className="border border-slate-200 rounded-lg overflow-hidden">
+        <div className="overflow-y-auto overscroll-contain flex-1 p-3.5 sm:p-4">
+          {/* Mobile Touch Card Picker */}
+          <div className="md:hidden space-y-2">
+            {ANNEX_J_TABLE.map((row) => {
+              const isSelected = row.dn === currentDn;
+              return (
+                <button
+                  key={row.dn}
+                  type="button"
+                  onClick={() => onSelect(row.dn, row.approxIdMm)}
+                  className={`w-full text-left border rounded-lg p-3 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#e6eef7] border-[#003366] text-[#003366]'
+                      : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'
+                  }`}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-sm">DN {row.dn}</span>
+                      <span className="text-xs font-mono text-slate-500">({row.npsInches})</span>
+                    </div>
+                    <div className="text-[11px] font-mono tabular-nums text-slate-600 flex flex-wrap gap-x-2.5">
+                      <span>OD {row.steelOdMm.toFixed(1)}</span>
+                      <span>Wall {row.typicalWallMm.toFixed(1)}</span>
+                      <span className="font-semibold text-slate-900">
+                        ID {row.approxIdMm.toFixed(1)} mm
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Al/Cu Eq: <span className="font-mono">{row.alCuEquivOdMm}</span>
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold shrink-0 ${
+                      isSelected
+                        ? 'bg-[#003366] text-white'
+                        : 'bg-slate-100 text-[#003366]'
+                    }`}
+                  >
+                    {isSelected ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" /> Selected
+                      </>
+                    ) : (
+                      'Pick'
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden md:block border border-slate-200 rounded-lg overflow-hidden">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
@@ -108,12 +160,12 @@ export const AnnexJModal: React.FC<AnnexJModalProps> = ({
           </div>
         </div>
 
-        <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-          <span>Click any row to apply DN and standard internal diameter to the calculator.</span>
+        <div className="px-4 sm:px-5 py-3 pb-safe bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 text-xs text-slate-500 shrink-0">
+          <span className="leading-snug">Tap any size to apply DN and standard internal diameter.</span>
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-50"
+            className="px-4 py-2 min-h-[40px] rounded-md border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-50 shrink-0 cursor-pointer"
           >
             Close
           </button>

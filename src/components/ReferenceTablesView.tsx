@@ -32,10 +32,10 @@ export const ReferenceTablesView: React.FC<ReferenceTablesViewProps> = ({
   }, [initialSubTab]);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
+    <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-4 sm:p-5 space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4 pb-4 border-b border-slate-200">
         <div>
-          <h1 className="text-lg font-bold text-[#003366]">
+          <h1 className="text-base sm:text-lg font-bold text-[#003366]">
             PED 2014/68/EU &amp; EN Standards Reference Tables
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -43,7 +43,7 @@ export const ReferenceTablesView: React.FC<ReferenceTablesViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg">
+        <div className="flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg overflow-x-auto no-scrollbar max-w-full w-full sm:w-auto">
           {(
             [
               { id: 'flowchart', label: 'PED Decision Tree' },
@@ -57,7 +57,7 @@ export const ReferenceTablesView: React.FC<ReferenceTablesViewProps> = ({
               key={t.id}
               type="button"
               onClick={() => setSubTab(t.id)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 subTab === t.id
                   ? 'bg-[#003366] text-white'
                   : 'text-slate-600 hover:text-slate-900'
@@ -97,7 +97,47 @@ export const ReferenceTablesView: React.FC<ReferenceTablesViewProps> = ({
             </span>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
+          {/* Mobile Card List for Annex J */}
+          <div className="md:hidden space-y-2">
+            {ANNEX_J_TABLE.map((row) => (
+              <div
+                key={row.dn}
+                className="border border-slate-200 rounded-lg p-3 bg-white flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-sm text-[#003366]">
+                      DN {row.dn}
+                    </span>
+                    <span className="text-xs font-mono text-slate-500">
+                      ({row.npsInches})
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-mono tabular-nums text-slate-600 flex flex-wrap gap-x-2.5 gap-y-0.5">
+                    <span>OD {row.steelOdMm.toFixed(1)}</span>
+                    <span>Wall {row.typicalWallMm.toFixed(1)}</span>
+                    <span className="font-semibold text-slate-900">
+                      ID {row.approxIdMm.toFixed(1)} mm
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Al/Cu Eq: <span className="font-mono text-slate-700">{row.alCuEquivOdMm}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onApplyAnnexJDn(row.dn, row.approxIdMm)}
+                  className="inline-flex items-center justify-center gap-1 px-3 py-2 min-h-[40px] rounded-lg bg-[#e6eef7] text-[#003366] hover:bg-[#003366] hover:text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  Use DN {row.dn}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table for Annex J */}
+          <div className="hidden md:block overflow-x-auto border border-slate-200 rounded-lg">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
@@ -146,8 +186,11 @@ export const ReferenceTablesView: React.FC<ReferenceTablesViewProps> = ({
             <h2 className="text-sm font-bold text-slate-900">
               EN 378-2 Table B.1 — PED Fluid Group Mapping &amp; Refrigerant Safety Classes
             </h2>
+            <p className="md:hidden text-[11px] text-slate-500">
+              Swipe table horizontally to view all columns.
+            </p>
             <div className="overflow-x-auto border border-slate-200 rounded-lg">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full min-w-[600px] text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                     <th className="py-2.5 px-3">PED Fluid Group</th>
@@ -193,8 +236,11 @@ export const ReferenceTablesView: React.FC<ReferenceTablesViewProps> = ({
             <h2 className="text-sm font-bold text-slate-900">
               EN 378-2 Table B.2 &amp; PED Guideline B-04 — Heat Exchanger Piping vs. Vessel Classification
             </h2>
+            <p className="md:hidden text-[11px] text-slate-500">
+              Swipe table horizontally to view all columns.
+            </p>
             <div className="overflow-x-auto border border-slate-200 rounded-lg">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full min-w-[600px] text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                     <th className="py-2.5 px-3">Condition / Heat Exchanger Type</th>
@@ -260,8 +306,11 @@ export const ReferenceTablesView: React.FC<ReferenceTablesViewProps> = ({
             </div>
           </div>
 
+          <p className="md:hidden text-[11px] text-slate-500">
+            Swipe table horizontally to view all columns.
+          </p>
           <div className="overflow-x-auto border border-slate-200 rounded-lg">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full min-w-[540px] text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <th className="py-2.5 px-3">Fluid Group</th>
@@ -315,8 +364,11 @@ export const ReferenceTablesView: React.FC<ReferenceTablesViewProps> = ({
             </h2>
           </div>
 
+          <p className="md:hidden text-[11px] text-slate-500">
+            Swipe table horizontally to view all columns.
+          </p>
           <div className="overflow-x-auto border border-slate-200 rounded-lg">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full min-w-[640px] text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <th className="py-2.5 px-3">PED Category</th>

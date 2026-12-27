@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
+  Calculator,
   CheckCircle2,
   ClipboardCopy,
   Gauge,
   HelpCircle,
+  History,
   LogIn,
   Printer,
+  Settings,
   ShieldCheck,
   User as UserIcon,
   X,
@@ -502,20 +506,21 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f4f6f9] text-slate-900">
-      {/* TOP NAVIGATION BAR (3-zone contract: Brand — 4 Single-Line Tabs — 1 Primary Action) */}
-      <header className="no-print sticky top-0 z-40 bg-[#003366] text-white border-b border-[#002244] shadow-xs">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-6">
-          {/* Zone 1: Brand Title (single line) */}
+      {/* TOP NAVIGATION BAR (3-zone contract: Brand — 4 Single-Line Tabs — Actions) */}
+      <header className="no-print md:sticky md:top-0 z-40 bg-[#003366] text-white border-b border-[#002244] shadow-xs">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-6">
+          {/* Zone 1: Brand Title (single line, safe at 360px) */}
           <button
             type="button"
             onClick={() => setActiveTab('calculator')}
-            className="inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap min-w-0 cursor-pointer py-1"
           >
             <Gauge className="w-5 h-5 text-blue-200 shrink-0" />
-            <span>PED Category Calculator</span>
+            <span className="sm:hidden truncate">PED Calc</span>
+            <span className="hidden sm:inline">PED Category Calculator</span>
           </button>
 
-          {/* Zone 2: 4 Clean Single-Line Navigation Tabs */}
+          {/* Zone 2: 4 Clean Single-Line Navigation Tabs (Desktop md+) */}
           <nav
             className="hidden md:flex items-center gap-6 h-full"
             aria-label="Primary navigation"
@@ -560,12 +565,12 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Designer Sign-In, Help & Export PDF Actions */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Zone 3: Designer Sign-In, Help & Export PDF Actions (touch-friendly at 360px+) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                 isSignedIn
                   ? 'text-emerald-100 bg-emerald-600/30 hover:bg-emerald-600/45 border-emerald-300/40'
                   : 'text-white bg-white/10 hover:bg-white/20 border-white/25'
@@ -578,12 +583,14 @@ export default function App() {
             >
               {isSignedIn ? (
                 <>
-                  <UserIcon className="w-3.5 h-3.5 text-emerald-300" />
-                  <span className="max-w-[110px] truncate">{userDisplayName || 'Account'}</span>
+                  <UserIcon className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  <span className="max-w-[68px] sm:max-w-[110px] truncate">
+                    {userDisplayName || 'Account'}
+                  </span>
                 </>
               ) : (
                 <>
-                  <LogIn className="w-3.5 h-3.5" />
+                  <LogIn className="w-3.5 h-3.5 shrink-0" />
                   <span>Sign In</span>
                 </>
               )}
@@ -591,56 +598,29 @@ export default function App() {
             <button
               type="button"
               onClick={() => setHelpOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] min-w-[38px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Open interactive multilingual Help & Training Center (EN / IT / PL / CS)"
+              aria-label="Open Help and Training Center"
             >
-              <HelpCircle className="w-3.5 h-3.5" />
-              Help
+              <HelpCircle className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span className="hidden xs:inline sm:inline">Help</span>
             </button>
             <button
               type="button"
               onClick={handlePrintPdf}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#003366] bg-white hover:bg-blue-50 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-[#003366] bg-white hover:bg-blue-50 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label="Print or Export PDF Report"
             >
-              <Printer className="w-3.5 h-3.5" />
-              Export PDF
+              <Printer className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">PDF</span>
+              <span className="hidden sm:inline">Export PDF</span>
             </button>
-          </div>
-        </div>
-
-        {/* Mobile Secondary Tab Bar (only on small screens) */}
-        <div className="md:hidden border-t border-white/15 bg-[#002a54] overflow-x-auto">
-          <div className="flex items-center px-3 gap-1">
-            {(
-              [
-                { id: 'calculator', label: 'Calculator' },
-                {
-                  id: 'history',
-                  label: `History${activeHistory.length > 0 ? ` (${activeHistory.length})` : ''}`,
-                },
-                { id: 'reference', label: 'References' },
-                { id: 'admin', label: 'Admin' },
-              ] as { id: ActiveTab; label: string }[]
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-2.5 text-xs font-semibold whitespace-nowrap shrink-0 border-b-2 transition-colors ${
-                  activeTab === tab.id
-                    ? 'border-white text-white'
-                    : 'border-transparent text-blue-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
           </div>
         </div>
       </header>
 
       {/* MAIN CONTENT VIEWPORT */}
-      <main className="no-print flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5">
+      <main className="no-print flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 pb-6">
         {activeTab === 'calculator' && (
           <CalculatorWorkspace
             input={input}
@@ -711,8 +691,8 @@ export default function App() {
         )}
       </main>
 
-      {/* QUIET FOOTER */}
-      <footer className="no-print border-t border-slate-200 bg-white mt-auto">
+      {/* QUIET FOOTER (with bottom clearance for mobile bottom nav bar) */}
+      <footer className="no-print border-t border-slate-200 bg-white mt-auto pb-20 md:pb-0">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
             PED 2014/68/EU · EN 378-2 · EN 14276-1/2 Heat Exchanger Classification Tool
@@ -722,6 +702,77 @@ export default function App() {
           </span>
         </div>
       </footer>
+
+      {/* FIXED MOBILE BOTTOM TAB BAR (Thumb-Zone Navigation for Phones < md) */}
+      <nav
+        className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] pb-safe"
+        aria-label="Mobile navigation"
+      >
+        <div className="grid grid-cols-4 h-16">
+          {(
+            [
+              { id: 'calculator', label: 'Calculator', icon: Calculator },
+              {
+                id: 'history',
+                label: 'History',
+                icon: History,
+                badge: activeHistory.length > 0 ? activeHistory.length : undefined,
+              },
+              { id: 'reference', label: 'Reference', icon: BookOpen },
+              {
+                id: 'admin',
+                label: 'Admin',
+                icon: isAdmin ? ShieldCheck : Settings,
+              },
+            ] as {
+              id: ActiveTab;
+              label: string;
+              icon: React.ComponentType<{ className?: string }>;
+              badge?: number;
+            }[]
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[56px] transition-colors cursor-pointer ${
+                  active
+                    ? 'text-[#003366] font-bold'
+                    : 'text-slate-500 active:bg-slate-100 font-medium'
+                }`}
+                aria-current={active ? 'page' : undefined}
+              >
+                {active && (
+                  <span className="absolute top-0 left-3 right-3 h-[3px] bg-[#003366] rounded-b-full" />
+                )}
+                <span className="relative inline-flex items-center justify-center">
+                  <Icon
+                    className={`w-5 h-5 ${
+                      tab.id === 'admin' && isAdmin && !active
+                        ? 'text-emerald-600'
+                        : ''
+                    }`}
+                  />
+                  {tab.badge !== undefined && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#003366] text-white text-[10px] font-bold font-mono leading-none flex items-center justify-center">
+                      {tab.badge > 99 ? '99+' : tab.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="text-[11px] leading-tight tracking-tight">
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* DEDICATED PRINT / PDF REPORT SHEET */}
       <PrintReportSheet input={input} result={result} />
@@ -745,10 +796,10 @@ export default function App() {
         onSuccessToast={(msg) => showToast(msg)}
       />
 
-      {/* TOAST NOTIFICATION (with optional Copy Email Text button) */}
+      {/* TOAST NOTIFICATION (positioned above mobile bottom tab bar on phones) */}
       {toast && (
         <div
-          className="no-print fixed bottom-5 right-5 z-50 max-w-md bg-[#002b54] text-white border border-blue-900 rounded-xl shadow-xl px-4 py-3 flex items-start gap-3"
+          className="no-print fixed bottom-20 md:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-50 sm:max-w-md bg-[#002b54] text-white border border-blue-900 rounded-xl shadow-xl px-4 py-3 flex items-start gap-3"
           role="status"
           aria-live="polite"
         >
@@ -759,7 +810,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleCopyText(toast.copyText!)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white text-[#003366] text-xs font-semibold hover:bg-blue-50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-md bg-white text-[#003366] text-xs font-semibold hover:bg-blue-50 transition-colors cursor-pointer"
               >
                 <ClipboardCopy className="w-3.5 h-3.5" />
                 Copy Email Text
@@ -769,7 +820,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="text-blue-200 hover:text-white p-0.5 cursor-pointer"
+            className="text-blue-200 hover:text-white p-1.5 -mr-1 cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center"
             aria-label="Dismiss notification"
           >
             <X className="w-4 h-4" />

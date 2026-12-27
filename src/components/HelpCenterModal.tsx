@@ -808,89 +808,91 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-2 sm:p-5"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-0 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="help-modal-title"
       onClick={onClose}
     >
       <div
-        className="bg-[#f4f6f9] border border-slate-300 rounded-xl shadow-2xl w-full max-w-6xl h-[92vh] flex flex-col overflow-hidden"
+        className="bg-[#f4f6f9] sm:border sm:border-slate-300 rounded-none sm:rounded-xl shadow-2xl w-full max-w-6xl h-[100dvh] sm:h-[92vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header + 4-Language Switcher + ADMIN BUTTON */}
-        <div className="bg-[#003366] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="bg-[#003366] text-white px-3.5 sm:px-5 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
           <div className="min-w-0 flex-1">
-            <h2 id="help-modal-title" className="text-base sm:text-lg font-bold tracking-tight">
+            <h2 id="help-modal-title" className="text-sm sm:text-lg font-bold tracking-tight truncate sm:whitespace-normal">
               {content.modalTitle}
             </h2>
-            <p className="text-xs text-blue-100 mt-0.5 max-w-2xl">
+            <p className="hidden sm:block text-xs text-blue-100 mt-0.5 max-w-2xl">
               {content.modalSubtitle}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {/* 4-Language Selector (EN / IT / PL / CS) */}
-            <div
-              className="inline-flex items-center gap-1 bg-[#002244] p-1 rounded-lg border border-white/15"
-              role="group"
-              aria-label={content.ui.languageLabel}
-            >
-              <Globe className="w-3.5 h-3.5 text-blue-200 ml-1.5 mr-0.5 hidden sm:block" />
-              {HELP_LANGUAGES.map((lang) => {
-                const active = language === lang.code;
-                return (
-                  <button
-                    key={lang.code}
-                    type="button"
-                    onClick={() => onChangeLanguage(lang.code)}
-                    className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                      active
-                        ? 'bg-white text-[#003366]'
-                        : 'text-blue-100 hover:text-white hover:bg-white/10'
-                    }`}
-                    title={lang.englishName}
-                  >
-                    <span className="font-mono">{lang.shortCode}</span>
-                    <span className="hidden lg:inline ml-1">{lang.nativeLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* ADMIN SIGN-IN / ACTIVE ADMIN CONTROLS */}
-            {!isAdmin ? (
-              <button
-                type="button"
-                onClick={() => setSignInOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer"
-                title={`Sign in as ${AUTHORIZED_HELP_ADMIN_EMAIL} for full Help admin control`}
+          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
+            <div className="flex items-center gap-2 min-w-0">
+              {/* 4-Language Selector (EN / IT / PL / CS) */}
+              <div
+                className="inline-flex items-center gap-0.5 sm:gap-1 bg-[#002244] p-1 rounded-lg border border-white/15"
+                role="group"
+                aria-label={content.ui.languageLabel}
               >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Admin
-              </button>
-            ) : (
-              <div className="inline-flex items-center gap-1.5 bg-emerald-600/25 border border-emerald-300/40 rounded-lg px-2.5 py-1 text-xs">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                <span className="font-mono text-[11px] text-emerald-100 hidden md:inline">
-                  {AUTHORIZED_HELP_ADMIN_EMAIL}
-                </span>
+                <Globe className="w-3.5 h-3.5 text-blue-200 ml-1.5 mr-0.5 hidden sm:block" />
+                {HELP_LANGUAGES.map((lang) => {
+                  const active = language === lang.code;
+                  return (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => onChangeLanguage(lang.code)}
+                      className={`px-2 py-1.5 sm:py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                        active
+                          ? 'bg-white text-[#003366]'
+                          : 'text-blue-100 hover:text-white hover:bg-white/10'
+                      }`}
+                      title={lang.englishName}
+                    >
+                      <span className="font-mono">{lang.shortCode}</span>
+                      <span className="hidden lg:inline ml-1">{lang.nativeLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* ADMIN SIGN-IN / ACTIVE ADMIN CONTROLS */}
+              {!isAdmin ? (
                 <button
                   type="button"
-                  onClick={handleAdminSignOut}
-                  className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-white font-semibold cursor-pointer"
-                  title="Sign out of Help Admin"
+                  onClick={() => setSignInOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer"
+                  title={`Sign in as ${AUTHORIZED_HELP_ADMIN_EMAIL} for full Help admin control`}
                 >
-                  <LogOut className="w-3 h-3" />
-                  Sign Out
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Admin
                 </button>
-              </div>
-            )}
+              ) : (
+                <div className="inline-flex items-center gap-1.5 bg-emerald-600/25 border border-emerald-300/40 rounded-lg px-2 py-1 text-xs">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  <span className="font-mono text-[11px] text-emerald-100 hidden md:inline">
+                    {AUTHORIZED_HELP_ADMIN_EMAIL}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleAdminSignOut}
+                    className="ml-0.5 inline-flex items-center gap-1 px-2 py-1 rounded bg-white/15 hover:bg-white/25 text-white font-semibold cursor-pointer"
+                    title="Sign out of Help Admin"
+                  >
+                    <LogOut className="w-3 h-3" />
+                    <span className="hidden sm:inline">Sign Out</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-lg text-blue-100 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-blue-100 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
               aria-label={content.ui.closeLabel}
             >
               <X className="w-5 h-5" />
@@ -947,8 +949,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
         )}
 
         {/* Section Tabs Bar */}
-        <div className="bg-white border-b border-slate-200 px-5 shrink-0 overflow-x-auto">
-          <div className="flex items-center gap-6" role="tablist">
+        <div className="bg-white border-b border-slate-200 px-3.5 sm:px-5 shrink-0 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-5 sm:gap-6" role="tablist">
             {(
               [
                 { id: 'glossary', label: content.tabs.glossary, icon: BookOpen },
@@ -1003,11 +1005,11 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-6 pb-safe">
           {/* TAB 1: SEARCHABLE GLOSSARY + ADMIN CRUD */}
           {subTab === 'glossary' && (
             <div className="space-y-4">
-              <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="relative flex-1 max-w-lg">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -1020,11 +1022,11 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
+                  <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200 overflow-x-auto no-scrollbar max-w-full">
                     <button
                       type="button"
                       onClick={() => setGroupFilter('ALL')}
-                      className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`px-2.5 py-1.5 min-h-[34px] text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         groupFilter === 'ALL'
                           ? 'bg-[#003366] text-white'
                           : 'text-slate-600 hover:text-slate-900'

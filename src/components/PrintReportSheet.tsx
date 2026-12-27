@@ -16,37 +16,37 @@ export const PrintReportSheet: React.FC<PrintReportSheetProps> = ({
   const sapCode = (input.sapCode ?? '').trim();
   const customerPartNumber = (input.customerPartNumber ?? '').trim();
 
+  const logoSrc = `${import.meta.env.BASE_URL}assets/aistudio/image_86f12632.png`;
+
   return (
     <div className="print-only print-one-page bg-white text-slate-900">
-      {/* Compact Report Header */}
-      <div className="flex items-start justify-between border-b-2 border-[#003366] pb-2 mb-2.5">
-        <div>
-          <div className="text-[10px] font-semibold text-[#003366] tracking-wide">
-            PED 2014/68/EU · EN 378-2 · EN 14276-2
+      <div>
+        {/* Report Title & Reference Identifiers */}
+        <div className="flex items-start justify-between border-b-2 border-[#003366] pb-2 mb-2.5">
+          <div>
+            <h1 className="text-lg font-bold text-[#003366] leading-tight">
+              Heat Exchanger PED Classification Report
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-0.5 text-[11px] text-slate-600 mt-1">
+              <span>
+                SAP Code:{' '}
+                <strong className="font-mono text-slate-900">
+                  {sapCode || '—'}
+                </strong>
+              </span>
+              <span>
+                Customer Part Number:{' '}
+                <strong className="text-slate-900">
+                  {customerPartNumber || '—'}
+                </strong>
+              </span>
+            </div>
           </div>
-          <h1 className="text-lg font-bold text-[#003366] leading-tight mt-0.5">
-            Heat Exchanger PED Classification Report
-          </h1>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-0.5 text-[11px] text-slate-600 mt-1">
-            <span>
-              SAP Code:{' '}
-              <strong className="font-mono text-slate-900">
-                {sapCode || '—'}
-              </strong>
-            </span>
-            <span>
-              Customer Part Number:{' '}
-              <strong className="text-slate-900">
-                {customerPartNumber || '—'}
-              </strong>
-            </span>
+          <div className="text-right text-[10px] text-slate-600 font-mono leading-snug shrink-0">
+            <div>Generated: {new Date().toLocaleDateString()}</div>
+            <div>{new Date().toLocaleTimeString()}</div>
           </div>
         </div>
-        <div className="text-right text-[10px] text-slate-600 font-mono leading-snug shrink-0">
-          <div>Generated: {new Date().toLocaleDateString()}</div>
-          <div>{new Date().toLocaleTimeString()}</div>
-        </div>
-      </div>
 
       {/* Final Classification Highlight Strip */}
       <div
@@ -185,20 +185,30 @@ export const PrintReportSheet: React.FC<PrintReportSheetProps> = ({
         </div>
       </div>
 
-      {/* Active Annex II Diagram Snapshot */}
-      <div className="print-break-inside-avoid">
-        <AnnexGraph
-          tableId={result.activeTableId}
-          psBar={input.psBar}
-          xValue={
-            result.equipmentType === 'PIPING'
-              ? result.effectiveDnMm
-              : result.vesselEvalVolumeL
-          }
-          xLabelShort={result.equipmentType === 'PIPING' ? 'DN' : 'V_total'}
-          activeBadgeText={`Active: ${result.equipmentType === 'PIPING' ? 'Piping' : 'Vessel'}`}
-          compact
-          isPrint
+        {/* Active Annex II Diagram Snapshot */}
+        <div className="print-break-inside-avoid">
+          <AnnexGraph
+            tableId={result.activeTableId}
+            psBar={input.psBar}
+            xValue={
+              result.equipmentType === 'PIPING'
+                ? result.effectiveDnMm
+                : result.vesselEvalVolumeL
+            }
+            xLabelShort={result.equipmentType === 'PIPING' ? 'DN' : 'V_total'}
+            activeBadgeText={`Active: ${result.equipmentType === 'PIPING' ? 'Piping' : 'Vessel'}`}
+            compact
+            isPrint
+          />
+        </div>
+      </div>
+
+      {/* Company Logo anchored at bottom right corner (no header/footer text) */}
+      <div className="pt-2 flex justify-end items-end shrink-0 print-break-inside-avoid">
+        <img
+          src={logoSrc}
+          alt="LU-VE Heat Transfer Systems s.r.o."
+          className="h-10 w-auto object-contain"
         />
       </div>
     </div>

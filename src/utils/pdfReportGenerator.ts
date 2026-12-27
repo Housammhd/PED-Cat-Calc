@@ -94,6 +94,35 @@ function rasterizeSvgToPng(
   });
 }
 
+function loadImageAsPngDataUrl(
+  src: string
+): Promise<{ dataUrl: string; width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas 2D context unavailable'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve({ dataUrl: canvas.toDataURL('image/png'), width: w, height: h });
+      } catch (err) {
+        reject(err);
+      }
+    };
+    img.onerror = () => reject(new Error(`Could not load logo image: ${src}`));
+    img.src = src;
+  });
+}
+
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let binary = '';
@@ -137,20 +166,9 @@ export async function generatePedReportPdf(
   const customerPartNumber = (input.customerPartNumber ?? '').trim();
   const now = new Date();
 
-  let y = 13;
+  let y = 14;
 
-  // 1. Header
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(...navy);
-  doc.text('PED 2014/68/EU  |  EN 378-2  |  EN 14276-2', margin, y);
-
-  doc.setFont('courier', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(...slate600);
-  doc.text(`Generated: ${now.toLocaleDateString()}`, pageW - margin, y, { align: 'right' });
-
-  y += 5.5;
+  // 1. Report Title & Identifiers (no repeated top header line)
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
   doc.setTextColor(...navy);
@@ -159,9 +177,10 @@ export async function generatePedReportPdf(
   doc.setFont('courier', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(...slate600);
-  doc.text(now.toLocaleTimeString(), pageW - margin, y - 0.5, { align: 'right' });
+  doc.text(`Generated: ${now.toLocaleDateString()}`, pageW - margin, y - 2.2, { align: 'right' });
+  doc.text(now.toLocaleTimeString(), pageW - margin, y + 1.8, { align: 'right' });
 
-  y += 5.5;
+  y += 6;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(...slate600);
@@ -367,8 +386,11 @@ export async function generatePedReportPdf(
     xLabelShort,
   });
 
+  const logoTargetH = 11.5;
+  const logoBottomMargin = 9;
+  const logoReservedSpace = logoTargetH + logoBottomMargin + 5;
   const graphHeaderH = 9;
-  const maxGraphAreaH = 297 - 16 - y - graphHeaderH - 4;
+  const maxGraphAreaH = 297 - logoReservedSpace - y - graphHeaderH - 4;
   const aspect = svgH / svgW;
   let drawW = contentW - 6;
   let drawH = drawW * aspect;
@@ -419,15 +441,17 @@ export async function generatePedReportPdf(
     console.warn('Could not embed Annex II PNG graph into PDF:', err);
   }
 
-  // Quiet single-page footer
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text(
-    'PED 2014/68/EU | EN 378-2 | EN 14276-1/2 Heat Exchanger Classification Tool - Page 1 of 1',
-    margin,
-    290
-  );
+  // Embed company logo at bottom right corner (no repeated footer text)
+  try {
+    const logoUrl = `${import.meta.env.BASE_URL}assets/aistudio/image_86f12632.png`;
+    const logoImg = await loadImageAsPngDataUrl(logoUrl);
+    const logoW = logoTargetH * (logoImg.width / Math.max(1, logoImg.height));
+    const logoX = pageW - margin - logoW;
+    const logoY = 297 - logoBottomMargin - logoTargetH;
+    doc.addImage(logoImg.dataUrl, 'PNG', logoX, logoY, logoW, logoTargetH);
+  } catch (err) {
+    console.warn('Could not embed bottom-right logo into PDF:', err);
+  }
 
   const arrayBuffer = doc.output('arraybuffer');
   const blob = new Blob([arrayBuffer], { type: 'application/pdf' });

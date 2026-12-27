@@ -86,11 +86,11 @@
   animation: result-pulse-ring 750ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Print / PDF Engineering Report Styling (Guaranteed Single Page) */
+/* Print / PDF Engineering Report Styling (Guaranteed Single Page, No Browser Header/Footer) */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 9mm 10mm;
+    margin: 0;
   }
 
   html,
@@ -108,11 +108,17 @@
   }
 
   .print-only {
-    display: block !important;
+    display: flex !important;
   }
 
   .print-one-page {
-    max-height: 277mm;
+    width: 210mm;
+    height: 297mm;
+    max-height: 297mm;
+    padding: 10mm 11mm 9mm;
+    box-sizing: border-box;
+    flex-direction: column;
+    justify-content: space-between;
     overflow: hidden;
     page-break-after: avoid;
     break-after: avoid;

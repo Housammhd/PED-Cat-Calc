@@ -1,5 +1,6 @@
 import React from 'react';
 import { CATEGORY_META } from '../data/defaults';
+import { EXPORT_DISCLAIMER_TEXT } from '../data/disclaimer';
 import { CalculationResult, CalculatorInput } from '../types/ped';
 import { AnnexGraph } from './AnnexGraph';
 
@@ -203,12 +204,15 @@ export const PrintReportSheet: React.FC<PrintReportSheetProps> = ({
         </div>
       </div>
 
-      {/* Company Logo anchored at bottom right corner (no header/footer text) */}
-      <div className="pt-2 flex justify-end items-end shrink-0 print-break-inside-avoid">
+      {/* Concise Disclaimer (bottom left) & Company Logo (bottom right corner) */}
+      <div className="pt-2 flex items-end justify-between gap-4 shrink-0 print-break-inside-avoid">
+        <p className="text-[8px] leading-[1.35] text-slate-500 max-w-[138mm]">
+          {EXPORT_DISCLAIMER_TEXT}
+        </p>
         <img
           src={logoSrc}
           alt="LU-VE Heat Transfer Systems s.r.o."
-          className="h-10 w-auto object-contain"
+          className="h-10 w-auto object-contain shrink-0"
         />
       </div>
     </div>

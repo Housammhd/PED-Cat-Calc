@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { buildAnnexGraphSvgMarkup } from '../components/AnnexGraph';
 import { CATEGORY_META } from '../data/defaults';
+import { EXPORT_DISCLAIMER_TEXT } from '../data/disclaimer';
 import { CalculationResult, CalculatorInput, PedCategory } from '../types/ped';
 import { getTableMeta } from './pedCalculator';
 
@@ -441,17 +442,34 @@ export async function generatePedReportPdf(
     console.warn('Could not embed Annex II PNG graph into PDF:', err);
   }
 
-  // Embed company logo at bottom right corner (no repeated footer text)
+  // Embed company logo at bottom right corner & concise disclaimer at bottom left
+  let reservedLogoWidth = 44;
   try {
     const logoUrl = `${import.meta.env.BASE_URL}assets/aistudio/image_86f12632.png`;
     const logoImg = await loadImageAsPngDataUrl(logoUrl);
     const logoW = logoTargetH * (logoImg.width / Math.max(1, logoImg.height));
+    reservedLogoWidth = logoW;
     const logoX = pageW - margin - logoW;
     const logoY = 297 - logoBottomMargin - logoTargetH;
     doc.addImage(logoImg.dataUrl, 'PNG', logoX, logoY, logoW, logoTargetH);
   } catch (err) {
     console.warn('Could not embed bottom-right logo into PDF:', err);
   }
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.6);
+  doc.setTextColor(100, 116, 139);
+  const disclaimerMaxW = Math.max(90, contentW - reservedLogoWidth - 6);
+  const disclaimerLines = doc.splitTextToSize(
+    pdfSafeText(EXPORT_DISCLAIMER_TEXT),
+    disclaimerMaxW
+  ) as string[];
+  const lineH = 2.8;
+  const bottomAnchorY = 297 - logoBottomMargin;
+  const startY = bottomAnchorY - (disclaimerLines.length - 1) * lineH;
+  disclaimerLines.forEach((line, idx) => {
+    doc.text(line, margin, startY + idx * lineH);
+  });
 
   const arrayBuffer = doc.output('arraybuffer');
   const blob = new Blob([arrayBuffer], { type: 'application/pdf' });

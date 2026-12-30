@@ -4,6 +4,7 @@ import {
   formatReferenceLabel,
   normalizeApplicationId,
 } from '../data/defaults';
+import { EXPORT_DISCLAIMER_TEXT } from '../data/disclaimer';
 import {
   AnnexTableId,
   AppConfig,
@@ -819,6 +820,9 @@ export function buildPlainTextReport(
     `Pressure Test (PT):  ${result.pressureTestTitle}`,
     `PT Notes:            ${result.pressureTestDetail}`,
     `Joint Qualification: ${result.jointQualificationNote}`,
+    '',
+    '--- ENGINEERING & COMPLIANCE DISCLAIMER ---',
+    EXPORT_DISCLAIMER_TEXT,
     '============================================================',
   ].join('\n');
 }

@@ -10,6 +10,7 @@ import {
   LogIn,
   Printer,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   User as UserIcon,
   X,
@@ -17,12 +18,14 @@ import {
 import { AdminSettingsView } from './components/AdminSettingsView';
 import { CalculatorWorkspace } from './components/CalculatorWorkspace';
 import { DesignerAuthModal } from './components/DesignerAuthModal';
+import { DisclaimerModal } from './components/DisclaimerModal';
 import { EmailReportModal } from './components/EmailReportModal';
 import { HelpCenterModal } from './components/HelpCenterModal';
 import { PrintReportSheet } from './components/PrintReportSheet';
 import { ReferenceTablesView, RefSubTab } from './components/ReferenceTablesView';
 import { SavedHistoryView } from './components/SavedHistoryView';
 import { useFirebaseAuth } from './contexts/FirebaseAuthContext';
+import { FOOTER_DISCLAIMER_SUMMARY } from './data/disclaimer';
 import {
   CATEGORY_META,
   confineApplications,
@@ -151,6 +154,7 @@ export default function App() {
   const [highlightResult, setHighlightResult] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [disclaimerOpen, setDisclaimerOpen] = useState(false);
   const [helpLang, setHelpLang] = useState<HelpLang>(() => {
     try {
       const saved = localStorage.getItem('ped_calc_help_lang_v1');
@@ -716,15 +720,21 @@ export default function App() {
         )}
       </main>
 
-      {/* QUIET FOOTER (with bottom clearance for mobile bottom nav bar) */}
-      <footer className="no-print border-t border-slate-200 bg-white mt-auto pb-20 md:pb-0">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <span>
-            PED 2014/68/EU · EN 378-2 · EN 14276-1/2 Heat Exchanger Classification Tool
-          </span>
-          <span>
-            For engineering verification &amp; training — verify final statutory compliance with Notified Body where applicable.
-          </span>
+      {/* PERSISTENT DISCLAIMER FOOTER BANNER (with bottom clearance for mobile bottom nav bar) */}
+      <footer className="no-print border-t border-slate-200 bg-slate-100 mt-auto pb-20 md:pb-0">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-slate-600">
+          <div className="flex items-start sm:items-center gap-2 leading-relaxed min-w-0">
+            <ShieldAlert className="w-4 h-4 text-[#0b3d70] shrink-0 mt-0.5 sm:mt-0" />
+            <span>{FOOTER_DISCLAIMER_SUMMARY}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDisclaimerOpen(true)}
+            className="inline-flex items-center gap-1.5 self-start sm:self-auto px-2.5 py-1.5 min-h-[36px] sm:min-h-0 rounded-md text-xs font-semibold text-[#0b3d70] hover:text-[#003366] hover:bg-slate-200/70 underline underline-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b3d70]"
+          >
+            <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+            Read Full Disclaimer
+          </button>
         </div>
       </footer>
 
@@ -831,6 +841,12 @@ export default function App() {
         pdfReport={emailModalState?.pdfReport ?? null}
         onClose={() => setEmailModalState(null)}
         onNotify={(msg) => showToast(msg)}
+      />
+
+      {/* ENGINEERING & COMPLIANCE FULL DISCLAIMER MODAL */}
+      <DisclaimerModal
+        isOpen={disclaimerOpen}
+        onClose={() => setDisclaimerOpen(false)}
       />
 
       {/* TOAST NOTIFICATION (positioned above mobile bottom tab bar on phones) */}
